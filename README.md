@@ -45,6 +45,7 @@ python tests/parity/behaviour.py EXE                # access rules, many clients
 python tests/live/compare_pages.py EXE OLD_EXE      # ten real pages, old and new
 python tests/live/used_tools.py EXE OLD_EXE         # the tools in real use, old and new; a few credits
 python tests/live/claude_sessions.py EXE 2          # real Claude Code sessions at once
+python tests/live/claude_sessions.py installed 2    # the same with your own config, after manage.py on
 python tests/live/dead_browser.py EXE               # the browser dies under the server
 python tests/live/installed.py kill                 # the start task brings the installed server back
 python tests/live/session_kill.py                   # what an open session sees meanwhile

@@ -1,9 +1,11 @@
 """Run several real Claude Code sessions at once against one shared server.
 
 Each session gets a temporary MCP config, so the user's own config is not read for servers and not
-changed. Needs the claude command and the key that manage.py install stored.
+changed. With "installed" in place of the program, the sessions use the user's own config and the
+installed server: the check to run after manage.py on. Needs the claude command and the key that
+manage.py install stored.
 
-Usage: python claude_sessions.py <firecrawl-shared.exe> [sessions]
+Usage: python claude_sessions.py <firecrawl-shared.exe | installed> [sessions]
 """
 import json
 import pathlib
@@ -35,7 +37,7 @@ PROMPT = (
 
 def session(claude, config, folder, task, out):
     command = [claude, "-p", PROMPT.format(url=task[0], command=task[1]), "--model", "haiku",
-               "--mcp-config", str(config), "--strict-mcp-config", "--allowedTools", "mcp__firecrawl",
+               *(["--mcp-config", str(config), "--strict-mcp-config"] if config else []), "--allowedTools", "mcp__firecrawl",
                "--output-format", "stream-json", "--verbose"]
     began = time.time()
     process = subprocess.Popen(command, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
@@ -61,15 +63,45 @@ def session(claude, config, folder, task, out):
 
 
 def children(pid):
+    """Names of the programs below a process; those of the old Firecrawl setup are marked."""
+    found = []
     try:
-        return [p.name().lower() for p in psutil.Process(pid).children(recursive=True)]
+        for process in psutil.Process(pid).children(recursive=True):
+            try:
+                old = "firecrawl" in " ".join(process.cmdline()[:4]).lower() and process.name().lower() != "claude.exe"
+                found.append(process.name().lower() + (" (firecrawl)" if old else ""))
+            except psutil.Error:
+                continue
     except psutil.Error:
-        return []
+        pass
+    return found
+
+
+def run_all(count, config, folder):
+    claude = shutil.which("claude")
+    results = [{} for _ in range(count)]
+    threads = [threading.Thread(target=session, args=(claude, config, folder, TASKS[i % len(TASKS)], results[i])) for i in range(count)]
+    for thread in threads:
+        thread.start()
+    started = set()
+    while any(thread.is_alive() for thread in threads):
+        for result in results:
+            started.update(children(result["pid"]) if "pid" in result else [])
+        time.sleep(0.5)
+    for index, result in enumerate(results, 1):
+        print(f"session {index}:", json.dumps({k: v for k, v in result.items() if v != ""}, ensure_ascii=False))
+    print("programs the sessions started:", sorted(started))
 
 
 def main():
     count = int(sys.argv[2]) if sys.argv[2:] else 2
-    claude = shutil.which("claude")
+    if sys.argv[1] == "installed":
+        before = manage.health()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            run_all(count, None, folder)
+        print("installed server before:", before)
+        print("installed server after: ", manage.health())
+        return
     server = SharedServer(sys.argv[1], {"FIRECRAWL_API_KEY": manage.stored()["apiKey"]})
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -79,18 +111,7 @@ def main():
                 "url": f"http://127.0.0.1:{server.port}/mcp",
                 "headers": {"Authorization": f"Bearer {server.token}"},
             }}}), encoding="utf-8")
-            results = [{} for _ in range(count)]
-            threads = [threading.Thread(target=session, args=(claude, config, folder, TASKS[i % len(TASKS)], results[i])) for i in range(count)]
-            for thread in threads:
-                thread.start()
-            started = set()
-            while any(thread.is_alive() for thread in threads):
-                for result in results:
-                    started.update(children(result["pid"]) if "pid" in result else [])
-                time.sleep(0.5)
-        for index, result in enumerate(results, 1):
-            print(f"session {index}:", json.dumps({k: v for k, v in result.items() if v != ""}, ensure_ascii=False))
-        print("programs the sessions started:", sorted(started))
+            run_all(count, config, folder)
         memory = psutil.Process(server.proc.pid).memory_info()
         print(f"shared server: {memory.private / 2**20:.0f} MB private, children {children(server.proc.pid)}")
     finally:
