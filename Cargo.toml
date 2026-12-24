@@ -1,0 +1,39 @@
+[package]
+name = "firecrawl-shared"
+version = "0.1.0"
+edition = "2021"
+description = "One shared Firecrawl MCP server over local HTTP: the Firecrawl Local engine and the MCP tools in a single process."
+license = "AGPL-3.0"
+publish = false
+
+[lib]
+name = "firecrawl_shared"
+path = "src/lib.rs"
+
+[[bin]]
+name = "firecrawl-shared"
+path = "src/main.rs"
+
+[dependencies]
+firecrawl-local = "=0.1.1"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "0.22"
+chrono = "0.4"
+futures = "0.3"
+mimalloc = "0.1.52"
+regex = "1.11"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "multipart", "stream"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1.48", features = ["rt-multi-thread", "macros", "net", "time", "sync", "fs", "signal"] }
+url = "2.5"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_Threading"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+opt-level = 3
