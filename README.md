@@ -27,7 +27,8 @@ New sessions use the shared server. Open sessions keep what they started with.
 - `src/secrets.rs`: the Firecrawl key and the local token are encrypted for the Windows user (DPAPI).
 - The browser is closed after five minutes without calls, and Windows ends it if this process dies.
   If the browser dies, the server notices within seconds and the next page starts a new one.
-- The start task checks every minute; a second copy finds the port taken and stops.
+- The start task checks every 15 seconds; a second copy finds the port taken and stops. A call in the gap fails and the
+  next one works; a session *opened* in the gap has no Firecrawl tools until it is restarted.
 - `%LOCALAPPDATA%\firecrawl-shared\server.log` holds tool names and timings only.
 
 ## Differences from the npm package
@@ -49,6 +50,7 @@ python tests/live/claude_sessions.py installed 2    # the same with your own con
 python tests/live/dead_browser.py EXE               # the browser dies under the server
 python tests/live/installed.py kill                 # the start task brings the installed server back
 python tests/live/session_kill.py                   # what an open session sees meanwhile
+python tests/live/session_in_gap.py                 # what a session opened meanwhile gets
 python tests/live/idle_memory.py                    # memory over one idle hour
 ```
 

@@ -1,7 +1,7 @@
 """What a real Claude Code session sees when the installed server is killed under it.
 
 The session scrapes, the server is killed, the session scrapes again at once, waits, and scrapes a
-third time. Takes about two minutes because the start task looks once a minute.
+third time. Takes about two minutes because the session waits between its calls.
 
 Usage: python session_kill.py
 """

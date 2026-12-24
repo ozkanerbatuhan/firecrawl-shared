@@ -37,12 +37,9 @@ NO_WINDOW = 0x08000000
 
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Shared Firecrawl MCP server on 127.0.0.1. Starts at logon; checked every minute.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Shared Firecrawl MCP server on 127.0.0.1. Starts at logon; checked every 15 seconds.</Description></RegistrationInfo>
   <Triggers>
-    {logon}<TimeTrigger>
-      <Repetition><Interval>PT1M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
-      <StartBoundary>{start}</StartBoundary><Enabled>true</Enabled>
-    </TimeTrigger>
+    {triggers}
   </Triggers>
   <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings>
@@ -59,7 +56,13 @@ TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
   <Actions Context="Author"><Exec><Command>{exe}</Command><Arguments>serve --port {port}</Arguments></Exec></Actions>
 </Task>
 """
-LOGON = "<LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger>\n    "
+LOGON = "<LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger>"
+# Windows repeats a trigger once a minute at most. A session opened while the server is down gets no
+# Firecrawl tools at all, so four triggers, 15 seconds apart, keep that gap short.
+REPEAT = """<TimeTrigger>
+      <Repetition><Interval>PT1M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
+      <StartBoundary>{start}</StartBoundary><Enabled>true</Enabled>
+    </TimeTrigger>"""
 
 
 class Blob(ctypes.Structure):
@@ -159,16 +162,17 @@ def stop_server():
 
 def register_task():
     user = os.environ["USERDOMAIN"] + "\\" + os.environ["USERNAME"]
-    start = datetime.datetime.now().replace(microsecond=0).isoformat()
+    now = datetime.datetime.now().replace(microsecond=0)
+    checks = [REPEAT.format(start=(now + datetime.timedelta(seconds=wait)).isoformat()) for wait in (0, 15, 30, 45)]
     problem = ""
-    for logon in (LOGON.format(user=escape(user)), ""):
-        text = TASK_XML.format(logon=logon, start=start, user=escape(user), exe=escape(str(EXE)), port=PORT)
+    for logon in ([LOGON.format(user=escape(user))], []):
+        text = TASK_XML.format(triggers="\n    ".join(logon + checks), user=escape(user), exe=escape(str(EXE)), port=PORT)
         with tempfile.TemporaryDirectory() as folder:
             xml = pathlib.Path(folder) / "task.xml"
             xml.write_text(text, encoding="utf-16")
             done = run("schtasks", "/create", "/tn", TASK, "/xml", str(xml), "/f")
         if done.returncode == 0:
-            return "at logon and every minute" if logon else "every minute (Windows refused the logon trigger)"
+            return "at logon and every 15 seconds" if logon else "every 15 seconds (Windows refused the logon trigger)"
         problem = done.stderr.strip()
     raise SystemExit(f"could not register the start task: {problem}")
 
