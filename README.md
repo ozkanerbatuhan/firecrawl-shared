@@ -26,6 +26,7 @@ New sessions use the shared server. Open sessions keep what they started with.
 - The engine runs inside the same process, on a second loopback port with a token made at each start.
 - `src/secrets.rs`: the Firecrawl key and the local token are encrypted for the Windows user (DPAPI).
 - The browser is closed after five minutes without calls, and Windows ends it if this process dies.
+  If the browser dies, the server notices within seconds and the next page starts a new one.
 - The start task checks every minute; a second copy finds the port taken and stops.
 - `%LOCALAPPDATA%\firecrawl-shared\server.log` holds tool names and timings only.
 
@@ -42,6 +43,12 @@ cargo test
 python tests/parity/parity.py EXE NODE_INDEX_JS     # same calls to both servers, against a stand-in API
 python tests/parity/behaviour.py EXE                # access rules, many clients, long calls
 python tests/live/compare_pages.py EXE OLD_EXE      # ten real pages, old and new
+python tests/live/used_tools.py EXE OLD_EXE         # the tools in real use, old and new; a few credits
+python tests/live/claude_sessions.py EXE 2          # real Claude Code sessions at once
+python tests/live/dead_browser.py EXE               # the browser dies under the server
+python tests/live/installed.py kill                 # the start task brings the installed server back
+python tests/live/session_kill.py                   # what an open session sees meanwhile
+python tests/live/idle_memory.py                    # memory over one idle hour
 ```
 
 License: AGPL-3.0, as the engine it contains.

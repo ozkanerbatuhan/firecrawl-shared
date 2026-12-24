@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::future::Future;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,8 @@ const PING_EVERY: Duration = Duration::from_secs(10);
 const MAX_SESSIONS: usize = 500;
 const SESSION_HEADER: &str = "mcp-session-id";
 const DEFAULT_ORIGIN: &str = "mcp-fastmcp";
+/// How the engine words a page that failed because its browser is gone.
+const NO_TAB: &str = "could not open a tab";
 /// User agents that name a runtime, not the program using it.
 const RUNTIMES: &[&str] =
   &["axios", "bun", "curl", "deno", "go-http-client", "mozilla", "node", "node-fetch", "python", "undici"];
@@ -44,6 +46,7 @@ pub struct Server {
   sessions: Mutex<HashMap<String, Session>>,
   running: AtomicUsize,
   calls: AtomicU64,
+  lost_browser: AtomicBool,
   started: Instant,
   last_call: Mutex<Instant>,
   log: fn(&str),
@@ -109,6 +112,7 @@ impl Server {
       sessions: Mutex::default(),
       running: AtomicUsize::new(0),
       calls: AtomicU64::new(0),
+      lost_browser: AtomicBool::new(false),
       started: Instant::now(),
       last_call: Mutex::new(Instant::now()),
       log,
@@ -129,6 +133,11 @@ impl Server {
   /// Tool calls so far.
   pub fn calls(&self) -> u64 {
     self.calls.load(Ordering::Relaxed)
+  }
+
+  /// Whether a page failed for want of a browser since this was last asked.
+  pub fn take_lost_browser(&self) -> bool {
+    self.lost_browser.swap(false, Ordering::Relaxed)
   }
 
   /// Time since the last call ended, or nothing while one runs.
@@ -183,6 +192,9 @@ impl Server {
     let begun = Instant::now();
     let outcome = self.toolbox.call(&tool, args, &origin, tokens).await;
     drop(running);
+    if outcome.as_ref().is_ok_and(|r| r["isError"] == true && r["content"][0]["text"].as_str().is_some_and(|t| t.contains(NO_TAB))) {
+      self.lost_browser.store(true, Ordering::Relaxed);
+    }
     let state = match &outcome {
       Ok(result) if result["isError"] == true => "tool error",
       Ok(_) => "ok",

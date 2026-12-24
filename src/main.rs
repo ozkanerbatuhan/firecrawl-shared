@@ -24,6 +24,7 @@ const MAX_LOG_BYTES: u64 = 1024 * 1024;
 /// How long after the last call the browser is closed. It starts again by
 /// itself when a page needs it.
 const BROWSER_IDLE: Duration = Duration::from_secs(5 * 60);
+const BROWSER_CHECK: Duration = Duration::from_secs(3);
 const HELP: &str = "firecrawl-shared serve [--port N]   answer MCP clients on http://127.0.0.1:N/mcp
 firecrawl-shared store              encrypt FIRECRAWL_API_KEY and FIRECRAWL_SHARED_TOKEN for later starts";
 
@@ -71,12 +72,22 @@ async fn listen(port: u16) -> Result<(tokio::net::TcpListener, std::net::SocketA
   Ok((listener, addr))
 }
 
-/// Close the browser when nobody has called for a while. This also replaces a
-/// browser that died, which the engine would otherwise keep trying to use.
-async fn close_idle_browser(engine: Arc<Engine>, server: Arc<Server>) {
+/// Close the browser when nobody has called for a while, and forget one that
+/// died: the engine would keep trying to use it, for every client.
+async fn look_after_browser(engine: Arc<Engine>, server: Arc<Server>) {
   let mut closed_after = 0;
+  let mut had_browser = false;
   loop {
-    tokio::time::sleep(Duration::from_secs(15)).await;
+    tokio::time::sleep(BROWSER_CHECK).await;
+    let has_browser = children::running().is_some_and(|count| count > 0);
+    // A browser that came and went between two looks shows only as a failed page.
+    let lost = server.take_lost_browser();
+    if !has_browser && (had_browser || lost) {
+      // Nothing to do after a close from here; after a crash the next page
+      // starts a new browser.
+      engine.shutdown().await;
+    }
+    had_browser = has_browser;
     let calls = server.calls();
     if calls != closed_after && server.idle_for().is_some_and(|idle| idle >= BROWSER_IDLE) {
       engine.shutdown().await;
@@ -121,7 +132,7 @@ async fn run(port: u16) -> Result<(), String> {
   };
   tokio::spawn(engine.clone().trim_memory_when_idle());
   let server = Server::new(Toolbox::new(Api::new(&base, Some(key))?), &secrets.token, addr.port(), log);
-  tokio::spawn(close_idle_browser(engine.clone(), server.clone()));
+  tokio::spawn(look_after_browser(engine.clone(), server.clone()));
   log(&format!("started, version {}, pid {}, http://{addr}/mcp", env!("CARGO_PKG_VERSION"), std::process::id()));
   let served = axum::serve(listener, server.router()).with_graceful_shutdown(async {
     let _ = tokio::signal::ctrl_c().await;
