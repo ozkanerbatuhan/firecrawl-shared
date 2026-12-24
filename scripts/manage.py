@@ -79,6 +79,11 @@ def dpapi(data, seal):
         ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(out.data))
 
 
+def stored():
+    """The keys that install put away."""
+    return json.loads(dpapi(SECRETS.read_bytes(), False)) if SECRETS.exists() else {}
+
+
 @contextmanager
 def locked(path):
     """The lock Claude Code takes on its config: a folder next to the file."""
@@ -171,8 +176,8 @@ def register_task():
 def install(options):
     entry = entry_of(options.config) or {}
     key = os.environ.get("FIRECRAWL_API_KEY") or entry.get("env", {}).get("FIRECRAWL_API_KEY")
-    stored = json.loads(dpapi(SECRETS.read_bytes(), False)) if SECRETS.exists() else {}
-    key, token = key or stored.get("apiKey"), stored.get("token") or secrets.token_hex(32)
+    kept = stored()
+    key, token = key or kept.get("apiKey"), kept.get("token") or secrets.token_hex(32)
     if not key:
         raise SystemExit("no Firecrawl key: set FIRECRAWL_API_KEY, or keep it in the current firecrawl entry")
     FOLDER.mkdir(exist_ok=True)
@@ -189,7 +194,7 @@ def install(options):
 
 def switch_on(options):
     wait_until_up(3)
-    token = json.loads(dpapi(SECRETS.read_bytes(), False))["token"]
+    token = stored()["token"]
     BACKUPS.mkdir(exist_ok=True)
     backup = BACKUPS / f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{options.config.name}.dpapi"
     old = entry_of(options.config)
@@ -205,7 +210,7 @@ def switch_on(options):
         "headers": {"Authorization": f"Bearer {token}"},
     })
     print("backup:", backup)
-    print("switched on. Back again: python", pathlib.Path(__file__).resolve(), "off", backup)
+    print("switched on. Back again: python", pathlib.Path(__file__).resolve(), "--config", options.config, "off", backup)
 
 
 def switch_off(options):

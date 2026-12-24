@@ -1,6 +1,6 @@
 """Scrape the same pages with the old setup and with the shared server, and compare text, time and memory.
 
-Uses the network and the key in ~/.claude.json. Pages load on this machine, so scrapes are free
+Uses the network and the key that manage.py install stored. Pages load on this machine, so scrapes are free
 unless a page blocks it.
 
 Usage: python compare_pages.py <firecrawl-shared.exe> <firecrawl-local.exe>
@@ -14,7 +14,9 @@ import time
 
 import psutil
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "parity"))
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tests" / "parity"), str(ROOT / "scripts")]
+import manage  # noqa: E402
 from http_server import SharedServer  # noqa: E402
 from stdio_client import StdioServer  # noqa: E402
 
@@ -67,8 +69,7 @@ def scrape(server, url, out):
 
 
 def main():
-    config = json.loads((pathlib.Path.home() / ".claude.json").read_text(encoding="utf-8"))
-    key = config["mcpServers"]["firecrawl"]["env"]["FIRECRAWL_API_KEY"]
+    key = manage.stored()["apiKey"]
     old = StdioServer([sys.argv[2], "mcp"], {"FIRECRAWL_API_KEY": key})
     new = SharedServer(sys.argv[1], {"FIRECRAWL_API_KEY": key})
     try:

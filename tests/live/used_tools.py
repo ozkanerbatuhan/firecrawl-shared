@@ -11,7 +11,9 @@ import sys
 import threading
 import time
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "parity"))
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tests" / "parity"), str(ROOT / "scripts")]
+import manage  # noqa: E402
 from http_server import SharedServer  # noqa: E402
 from stdio_client import StdioServer  # noqa: E402
 
@@ -123,8 +125,7 @@ def find_number(value, part):
 def main():
     if sys.argv[3:]:
         STEPS[:] = [step for step in STEPS if any(part in step[0] for part in sys.argv[3:])]
-    config = json.loads((pathlib.Path.home() / ".claude.json").read_text(encoding="utf-8"))
-    key = config["mcpServers"]["firecrawl"]["env"]["FIRECRAWL_API_KEY"]
+    key = manage.stored()["apiKey"]
     old = StdioServer([sys.argv[2], "mcp"], {"FIRECRAWL_API_KEY": key})
     new = SharedServer(sys.argv[1], {"FIRECRAWL_API_KEY": key})
     try:

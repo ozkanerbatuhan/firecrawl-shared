@@ -1,12 +1,11 @@
 """Run several real Claude Code sessions at once against one shared server.
 
 Each session gets a temporary MCP config, so the user's own config is not read for servers and not
-changed. Needs the claude command and the key in FIRECRAWL_API_KEY.
+changed. Needs the claude command and the key that manage.py install stored.
 
 Usage: python claude_sessions.py <firecrawl-shared.exe> [sessions]
 """
 import json
-import os
 import pathlib
 import shutil
 import subprocess
@@ -17,7 +16,9 @@ import time
 
 import psutil
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "parity"))
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tests" / "parity"), str(ROOT / "scripts")]
+import manage  # noqa: E402
 from http_server import SharedServer  # noqa: E402
 
 TASKS = [
@@ -69,7 +70,7 @@ def children(pid):
 def main():
     count = int(sys.argv[2]) if sys.argv[2:] else 2
     claude = shutil.which("claude")
-    server = SharedServer(sys.argv[1], {"FIRECRAWL_API_KEY": os.environ["FIRECRAWL_API_KEY"]})
+    server = SharedServer(sys.argv[1], {"FIRECRAWL_API_KEY": manage.stored()["apiKey"]})
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             config = pathlib.Path(folder) / "mcp.json"
