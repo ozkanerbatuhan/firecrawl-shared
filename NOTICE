@@ -1,0 +1,21 @@
+firecrawl-shared
+Copyright (C) 2026 ozkanerbatuhan
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3, as published by
+the Free Software Foundation. See LICENSE.
+
+Parts that come from others
+
+firecrawl-local (https://github.com/firecrawl/firecrawl, apps/local), AGPL-3.0,
+by the Firecrawl project. It is the scraping engine, used as a library and
+linked into the program.
+
+firecrawl-mcp (https://github.com/firecrawl/firecrawl-mcp-server), MIT License,
+Copyright (c) 2025 vrknetha. The files in assets/ are its tool list and
+greeting, captured as it serves them, and the tools in src/tools/ follow its
+behaviour and wording. Its license is in licenses/firecrawl-mcp-MIT.txt.
+
+This is a community project. It is not made, endorsed or supported by the
+Firecrawl project or its company. "Firecrawl" is their name and is used here
+only to say what the program works with.

@@ -1,0 +1,24 @@
+# firecrawl-shared
+
+> A local Firecrawl MCP server that all AI coding sessions on one machine share. One Rust process on 127.0.0.1 serves the 41 tools of the firecrawl-mcp npm package over Streamable HTTP, in place of a Rust process, two Node.js processes and a headless Chrome for every session. Community project, not affiliated with Firecrawl. License AGPL-3.0.
+
+Facts:
+
+- Use it when several Claude Code sessions, subagents or other MCP clients are open on one machine and memory or process count is a problem.
+- Measured on Windows 11, six clients connected, before reading a page: 48 MB in 1 process, against 1,153 MB in 30 processes with `firecrawl-local mcp` in each session.
+- Endpoint: `http://127.0.0.1:8770/mcp`, header `Authorization: Bearer <token>`. Health check without a token: `http://127.0.0.1:8770/health`.
+- Windows has an install script, encrypted key storage and a scheduled task. On Linux and macOS it runs in the foreground with `FIRECRAWL_API_KEY` and `FIRECRAWL_SHARED_TOKEN` set.
+- A Firecrawl API key is required. Pages load locally; search and Alexandria use the Firecrawl cloud and its credits.
+- Tested with Claude Code. Other Streamable HTTP clients should work and are untested.
+
+## Docs
+
+- [README](https://github.com/ozkanerbatuhan/firecrawl-shared/blob/master/README.md): install, other clients, how it works, questions, troubleshooting
+- [Security](https://github.com/ozkanerbatuhan/firecrawl-shared/blob/master/SECURITY.md): what the server protects against and what it does not
+- [Roadmap](https://github.com/ozkanerbatuhan/firecrawl-shared/blob/master/docs/ROADMAP.md): plans, and what is out of scope
+
+## Contributing
+
+- [CONTRIBUTING](https://github.com/ozkanerbatuhan/firecrawl-shared/blob/master/CONTRIBUTING.md): setup, tests, house rules
+- [AGENTS](https://github.com/ozkanerbatuhan/firecrawl-shared/blob/master/AGENTS.md): layout, checks and rules for coding agents
+- [Good first issues](https://github.com/ozkanerbatuhan/firecrawl-shared/labels/good%20first%20issue)
