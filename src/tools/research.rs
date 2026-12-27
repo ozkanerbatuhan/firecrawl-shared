@@ -25,7 +25,7 @@ fn one_line(text: &str) -> String {
   SPACE.replace_all(text, " ").into_owned()
 }
 
-fn filled<'a>(value: &'a Value) -> Option<&'a str> {
+fn filled(value: &Value) -> Option<&str> {
   value.as_str().filter(|v| !v.is_empty())
 }
 
@@ -49,7 +49,11 @@ fn pairs<'a>(args: &Args, keys: &[(&'a str, &str)]) -> Vec<(&'a str, String)> {
 }
 
 fn with_query(path: &str, pairs: &[(&str, String)]) -> String {
-  if pairs.is_empty() { path.to_string() } else { format!("{path}?{}", query_string(pairs)) }
+  if pairs.is_empty() {
+    path.to_string()
+  } else {
+    format!("{path}?{}", query_string(pairs))
+  }
 }
 
 pub async fn developer_search(call: &Call<'_>, args: Args) -> Result<Value> {
@@ -77,7 +81,11 @@ pub async fn developer_search(call: &Call<'_>, args: Args) -> Result<Value> {
 }
 
 fn or_none(entries: Vec<String>) -> String {
-  if entries.is_empty() { "(no results)".into() } else { entries.join("\n\n") }
+  if entries.is_empty() {
+    "(no results)".into()
+  } else {
+    entries.join("\n\n")
+  }
 }
 
 /// Accept `limit` for `k`, and jurisdictions in any case.
@@ -211,11 +219,15 @@ fn read_text(data: &Value, wants_text: bool, offset: Option<u64>) -> String {
       }
       sections.push(format!("## Full text ({})\n\n{text}", meta.join(", ")));
       if !data["textNextOffset"].is_null() {
-        sections.push(format!("[More full text available: call firecrawl_research_read_paper with includeText: true and offset: {}]", data["textNextOffset"]));
+        sections.push(format!(
+          "[More full text available: call firecrawl_research_read_paper with includeText: true and offset: {}]",
+          data["textNextOffset"]
+        ));
       }
     }
     (true, None) if !sections.is_empty() => {
-      sections.push("[Reading-order full text is not available for this paper; only matched passages are indexed.]".into());
+      sections
+        .push("[Reading-order full text is not available for this paper; only matched passages are indexed.]".into());
     }
     (true, None) => sections.push(match offset.filter(|o| *o > 0) {
       Some(offset) => format!("[No reading-order text available at offset {offset}.]"),
@@ -293,7 +305,11 @@ fn measured(kind: &str) -> bool {
 }
 
 fn bracketed(ids: &[String]) -> String {
-  if ids.is_empty() { String::new() } else { format!(" [{}]", ids.join(", ")) }
+  if ids.is_empty() {
+    String::new()
+  } else {
+    format!(" [{}]", ids.join(", "))
+  }
 }
 
 fn evidence_text(evidence: &Value) -> String {
@@ -322,16 +338,13 @@ fn statements(value: &Value) -> Vec<String> {
   }
   items.sort_by_key(|s| !list(&s["evidence"]).iter().any(|e| measured(e["kind"].as_str().unwrap_or_default())));
   let line = |s: &Value| {
-    let qualifiers: Vec<String> = ["topology", "orientation"]
-      .iter()
-      .filter_map(|key| Some(format!("{key}: {}", filled(&s[*key])?)))
-      .collect();
+    let qualifiers: Vec<String> =
+      ["topology", "orientation"].iter().filter_map(|key| Some(format!("{key}: {}", filled(&s[*key])?))).collect();
     let molecule = filled(&s["molecule"]).map(|m| format!("[molecule: {m}] ")).unwrap_or_default();
     let note = if matches!(s["note"], Value::Null | Value::Bool(false)) { "" } else { "Note: " };
     let text = s["text"].as_str().unwrap_or_default();
     let text = text.strip_suffix('.').unwrap_or(text);
-    let qualifiers =
-      if qualifiers.is_empty() { String::new() } else { format!(" ({})", qualifiers.join("; ")) };
+    let qualifiers = if qualifiers.is_empty() { String::new() } else { format!(" ({})", qualifiers.join("; ")) };
     let evidence = evidence_text(&s["evidence"]);
     let evidence = if evidence.is_empty() { evidence_label("untagged").to_string() } else { evidence };
     format!("- {molecule}{note}{text}{qualifiers}. {evidence}")

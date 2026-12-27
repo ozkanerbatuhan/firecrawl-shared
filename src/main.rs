@@ -32,6 +32,7 @@ firecrawl-shared store              encrypt FIRECRAWL_API_KEY and FIRECRAWL_SHAR
 /// arguments, results or keys.
 fn log(line: &str) {
   let Ok(folder) = secrets::folder() else { return };
+  let _ = std::fs::create_dir_all(&folder);
   let path = folder.join("server.log");
   let full = std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG_BYTES);
   if full {
@@ -46,22 +47,26 @@ fn from_env(name: &str) -> Option<String> {
   std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
+fn long_enough(secrets: Secrets) -> Result<Secrets, String> {
+  if secrets.token.len() < secrets::MIN_TOKEN {
+    return Err(format!("FIRECRAWL_SHARED_TOKEN must be at least {} characters.", secrets::MIN_TOKEN));
+  }
+  Ok(secrets)
+}
+
 fn read_secrets() -> Result<Secrets, String> {
   match (from_env("FIRECRAWL_API_KEY"), from_env("FIRECRAWL_SHARED_TOKEN")) {
-    (Some(api_key), Some(token)) => Ok(Secrets { api_key, token }),
+    (Some(api_key), Some(token)) => long_enough(Secrets { api_key, token }),
     _ => secrets::load(),
   }
 }
 
 fn store() -> Result<String, String> {
   let missing = |name: &str| format!("Set {name} in the environment first.");
-  let secrets = Secrets {
+  let secrets = long_enough(Secrets {
     api_key: from_env("FIRECRAWL_API_KEY").ok_or_else(|| missing("FIRECRAWL_API_KEY"))?,
     token: from_env("FIRECRAWL_SHARED_TOKEN").ok_or_else(|| missing("FIRECRAWL_SHARED_TOKEN"))?,
-  };
-  if secrets.token.len() < 32 {
-    return Err("FIRECRAWL_SHARED_TOKEN must be at least 32 characters.".into());
-  }
+  })?;
   secrets::save(&secrets).map(|path| format!("Saved to {}", path.display()))
 }
 
@@ -70,6 +75,20 @@ async fn listen(port: u16) -> Result<(tokio::net::TcpListener, std::net::SocketA
   let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await.map_err(failed)?;
   let addr = listener.local_addr().map_err(failed)?;
   Ok((listener, addr))
+}
+
+/// Ends on Ctrl-C, and on the signal service managers stop a program with.
+/// Without the second one the browser would be left running.
+async fn asked_to_stop() {
+  #[cfg(unix)]
+  if let Ok(mut terminate) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+    tokio::select! {
+      _ = tokio::signal::ctrl_c() => {}
+      _ = terminate.recv() => {}
+    }
+    return;
+  }
+  let _ = tokio::signal::ctrl_c().await;
 }
 
 /// Close the browser when nobody has called for a while, and forget one that
@@ -134,9 +153,8 @@ async fn run(port: u16) -> Result<(), String> {
   let server = Server::new(Toolbox::new(Api::new(&base, Some(key))?), &secrets.token, addr.port(), log);
   tokio::spawn(look_after_browser(engine.clone(), server.clone()));
   log(&format!("started, version {}, pid {}, http://{addr}/mcp", env!("CARGO_PKG_VERSION"), std::process::id()));
-  let served = axum::serve(listener, server.router()).with_graceful_shutdown(async {
-    let _ = tokio::signal::ctrl_c().await;
-  });
+  let _ = writeln!(std::io::stdout(), "firecrawl-shared {} on http://{addr}/mcp", env!("CARGO_PKG_VERSION"));
+  let served = axum::serve(listener, server.router()).with_graceful_shutdown(asked_to_stop());
   let result = served.await.map_err(|e| format!("server error: {e}"));
   engine.shutdown().await;
   result

@@ -147,9 +147,7 @@ fn valid_rules(rules: &Value, depth: u32, fields: &mut u32) -> bool {
         let kind = parts.get("type").is_none_or(|t| t == "item" || t == "list");
         let output = match parts.get("output") {
           None => true,
-          Some(Value::String(s)) => {
-            s == "text" || s == "html" || s.strip_prefix('@').is_some_and(valid_attribute)
-          }
+          Some(Value::String(s)) => s == "text" || s == "html" || s.strip_prefix('@').is_some_and(valid_attribute),
           Some(nested @ Value::Object(_)) => depth < 5 && valid_rules(nested, depth + 1, fields),
           Some(_) => false,
         };
@@ -213,7 +211,8 @@ mod tests {
     assert!(check_formats(Some(&json!([{ "type": "json" }]))).is_err());
     assert!(check_formats(Some(&json!([{ "type": "query", "prompt": " " }]))).is_err());
     assert!(check_formats(Some(&json!([{ "type": "parse", "rules": { "t": "h1", "l": "a@href" } }]))).is_ok());
-    assert!(check_formats(Some(&json!([{ "type": "parse", "rules": { "t": { "selector": "li", "type": "many" } } }]))).is_err());
+    assert!(check_formats(Some(&json!([{ "type": "parse", "rules": { "t": { "selector": "li", "type": "many" } } }])))
+      .is_err());
     assert!(check_formats(Some(&json!([{ "type": "network", "urls": ["https://a.com/*"] }]))).is_ok());
     assert!(check_formats(Some(&json!([{ "type": "network", "urls": ["ftp://a.com"] }]))).is_err());
   }

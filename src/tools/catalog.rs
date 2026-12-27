@@ -218,11 +218,8 @@ async fn run_capability(call: &Call<'_>, capability: &Capability, options: &Args
     });
     let request_id = request_id.as_str();
     async move {
-      let opts = Send {
-        request_id: Some(request_id),
-        timeout_ms: Some((timeout + 5_000).max(0) as u64),
-        ..Send::default()
-      };
+      let opts =
+        Send { request_id: Some(request_id), timeout_ms: Some((timeout + 5_000).max(0) as u64), ..Send::default() };
       call.toolbox.api.send(Method::POST, "/v2/scrape", Some(&body), opts).await
     }
   };
@@ -271,7 +268,10 @@ fn check_enrich(args: &mut Args) -> Result<()> {
     return refuse(format!("At most 10 people and companies per call, got {records}. Split them across calls."));
   }
   if args.contains_key("contact_fields") && !args.contains_key("people") {
-    return refuse("contact_fields applies to people only, and these are companies. Drop contact_fields to get their firmographics.".into());
+    return refuse(
+      "contact_fields applies to people only, and these are companies. Drop contact_fields to get their firmographics."
+        .into(),
+    );
   }
   if args.contains_key("contact_fields") {
     args.entry("profile").or_insert(json!(true));
@@ -287,10 +287,19 @@ fn check_search(args: &Args) -> Result<()> {
     return Ok(());
   }
   if filled(args, "provider").is_none() {
-    return Err(invalid(tool, format!("options needs provider: name the provider whose own options these are, or send filters instead. Example: {}", example(tool))));
+    return Err(invalid(
+      tool,
+      format!(
+        "options needs provider: name the provider whose own options these are, or send filters instead. Example: {}",
+        example(tool)
+      ),
+    ));
   }
   if args.contains_key("filters") || filled(args, "query").is_some() {
-    return Err(invalid(tool, "options replaces filters and query: send the provider's own options or the normalized filters, not both."));
+    return Err(invalid(
+      tool,
+      "options replaces filters and query: send the provider's own options or the normalized filters, not both.",
+    ));
   }
   Ok(())
 }
@@ -387,12 +396,15 @@ mod tests {
   fn a_person_needs_something_to_be_found_by() {
     let error = checked("people_company_enrich", json!({ "people": [{ "name": "Jane Doe" }] })).unwrap_err();
     assert!(error.contains("Each person needs"), "{error}");
-    assert!(checked("people_company_enrich", json!({ "people": [{ "name": "Jane Doe", "domain": "example.com" }] })).is_ok());
+    assert!(
+      checked("people_company_enrich", json!({ "people": [{ "name": "Jane Doe", "domain": "example.com" }] })).is_ok()
+    );
   }
 
   #[test]
   fn a_span_needs_a_bound() {
-    let error = checked("people_company_search", json!({ "entity": "company", "filters": { "headcount": {} } })).unwrap_err();
+    let error =
+      checked("people_company_search", json!({ "entity": "company", "filters": { "headcount": {} } })).unwrap_err();
     assert!(error.contains("give min, max or both"), "{error}");
   }
 
@@ -405,6 +417,8 @@ mod tests {
 
   #[test]
   fn job_searches_need_a_target() {
-    assert!(checked("jobs_search", json!({ "location": "Berlin" })).unwrap_err().contains("needs something to look for"));
+    assert!(checked("jobs_search", json!({ "location": "Berlin" }))
+      .unwrap_err()
+      .contains("needs something to look for"));
   }
 }

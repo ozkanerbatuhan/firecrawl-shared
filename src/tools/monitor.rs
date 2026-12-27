@@ -29,7 +29,9 @@ fn create_body(args: &Args) -> Result<Value> {
     return Err(invalid("firecrawl_monitor_create requires either `body`, `page`/`pages`, or `queries`."));
   }
   let Some(goal) = text(args, "goal") else {
-    return Err(invalid("firecrawl_monitor_create shorthand requires `goal`. Use `body` for advanced requests without a goal."));
+    return Err(invalid(
+      "firecrawl_monitor_create shorthand requires `goal`. Use `body` for advanced requests without a goal.",
+    ));
   };
   let first = queries.first().or(urls.first()).cloned().unwrap_or_default();
   let target = if queries.is_empty() {
@@ -92,12 +94,18 @@ fn update_body(args: &Args) -> Result<Value> {
       (true, true) => {
         return Err(invalid("firecrawl_monitor_update takes a schedule with either `text` or `cron`, not both."))
       }
-      (false, false) => return Err(invalid("firecrawl_monitor_update replaces the whole schedule, so `timezone` needs `scheduleText` or `cron` with it.")),
+      (false, false) => {
+        return Err(invalid(
+          "firecrawl_monitor_update replaces the whole schedule, so `timezone` needs `scheduleText` or `cron` with it.",
+        ))
+      }
       _ => {}
     }
   }
   if body.is_empty() {
-    return Err(invalid("firecrawl_monitor_update needs at least one change: `status`, `scheduleText`, `cron`, `timezone`, or `body`."));
+    return Err(invalid(
+      "firecrawl_monitor_update needs at least one change: `status`, `scheduleText`, `cron`, `timezone`, or `body`.",
+    ));
   }
   Ok(Value::Object(body))
 }
@@ -109,7 +117,7 @@ async fn request(call: &Call<'_>, method: Method, path: &str, body: Option<&Valu
       format!("HTTP {status}: {reason}")
     });
     let code = body["code"].as_str().map(str::to_string);
-    ToolError::Api(ApiFailure { status, message, code, details: Value::Null })
+    ToolError::Api(Box::new(ApiFailure { status, message, code, details: Value::Null }))
   };
   match call.once(method, &format!("/v2/monitor{path}"), body, None).await {
     Ok(reply) if reply["success"] == false => Err(refused(200, &reply)),
@@ -130,7 +138,11 @@ pub async fn run(call: &Call<'_>, args: Args) -> Result<Value> {
         other => Some((*name, other.to_string())),
       })
       .collect();
-    if given.is_empty() { String::new() } else { format!("?{}", query_string(&given)) }
+    if given.is_empty() {
+      String::new()
+    } else {
+      format!("?{}", query_string(&given))
+    }
   };
   let reply = match call.tool {
     "firecrawl_monitor_create" => request(call, Method::POST, "", Some(&create_body(&args)?)).await?,
@@ -138,9 +150,7 @@ pub async fn run(call: &Call<'_>, args: Args) -> Result<Value> {
       request(call, Method::GET, &query(&[("limit", "limit"), ("offset", "offset")]), None).await?
     }
     "firecrawl_monitor_get" => request(call, Method::GET, &format!("/{id}"), None).await?,
-    "firecrawl_monitor_update" => {
-      request(call, Method::PATCH, &format!("/{id}"), Some(&update_body(&args)?)).await?
-    }
+    "firecrawl_monitor_update" => request(call, Method::PATCH, &format!("/{id}"), Some(&update_body(&args)?)).await?,
     "firecrawl_monitor_delete" => request(call, Method::DELETE, &format!("/{id}"), None).await?,
     "firecrawl_monitor_run" => request(call, Method::POST, &format!("/{id}/run"), None).await?,
     "firecrawl_monitor_checks" => {
@@ -175,7 +185,9 @@ mod tests {
   #[test]
   fn a_time_zone_alone_is_not_a_schedule() {
     assert!(update_body(&args(json!({ "id": "1", "timezone": "UTC" }))).is_err());
-    let body = update_body(&args(json!({ "id": "1", "cron": "0 * * * *", "body": { "schedule": { "text": "daily" } } }))).unwrap();
+    let body =
+      update_body(&args(json!({ "id": "1", "cron": "0 * * * *", "body": { "schedule": { "text": "daily" } } })))
+        .unwrap();
     assert_eq!(body, json!({ "schedule": { "cron": "0 * * * *" } }));
   }
 }

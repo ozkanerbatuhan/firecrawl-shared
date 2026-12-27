@@ -42,7 +42,7 @@ async fn request(call: &Call<'_>, method: Method, path: &str, body: Option<&Valu
         format!("Jobs API request failed with status {}: {text}", e.status)
       });
       let code = e.body["code"].as_str().map(str::to_string);
-      Err(ToolError::Api(ApiFailure { status: e.status, message, code, details: Value::Null }))
+      Err(ToolError::Api(Box::new(ApiFailure { status: e.status, message, code, details: Value::Null })))
     }
     Err(ToolError::Network { code: "ETIMEDOUT", .. }) => Err(ToolError::user(
       format!("Jobs API request timed out after {timeout_ms}ms. Check firecrawl_batch_status before retrying billable work. For large batches (>10 ops), pass async: true and poll with firecrawl_batch_status(wait: true)."),
@@ -100,7 +100,11 @@ async fn status(call: &Call<'_>, args: &Args) -> Result<Value> {
   let query = |pairs: Vec<(String, String)>| {
     let pairs: Vec<(&str, String)> = pairs.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
     let text = query_string(&pairs);
-    if text.is_empty() { text } else { format!("?{text}") }
+    if text.is_empty() {
+      text
+    } else {
+      format!("?{text}")
+    }
   };
   let Some(id) = args.get("jobId").and_then(Value::as_str) else {
     if args.get("limit").and_then(Value::as_u64).is_some_and(|n| n > 100) {
@@ -157,17 +161,22 @@ fn trimmed(reply: Value) -> Value {
   put("cancelledOps", result.get("cancelledOps").cloned());
   put("pagination", result.get("pagination").cloned());
   let listed = result.get("jobs").is_some_and(|jobs| !jobs.is_null());
-  put("notice", match listed {
-    true => Some(json!("List too large. Request fewer batches with limit.")),
-    false => result.get("notice").cloned(),
-  });
+  put(
+    "notice",
+    match listed {
+      true => Some(json!("List too large. Request fewer batches with limit.")),
+      false => result.get("notice").cloned(),
+    },
+  );
   if fits(&summary) {
     return Value::Object(summary);
   }
   let mut least = Map::new();
-  for (key, value) in
-    [("success", result.get("success").cloned()), ("job", part("job", &["id"])), ("notice", result.get("notice").cloned())]
-  {
+  for (key, value) in [
+    ("success", result.get("success").cloned()),
+    ("job", part("job", &["id"])),
+    ("notice", result.get("notice").cloned()),
+  ] {
     if let Some(value) = value {
       least.insert(key.into(), value);
     }

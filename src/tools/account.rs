@@ -153,7 +153,11 @@ pub fn refine(args: &Args) -> std::result::Result<(), Vec<Issue>> {
       issues.insert(0, issue(&path, "Required for new_capability_request".into()));
     }
   }
-  if issues.is_empty() { Ok(()) } else { Err(issues) }
+  if issues.is_empty() {
+    Ok(())
+  } else {
+    Err(issues)
+  }
 }
 
 fn is_provider_issue(entry: &Value) -> bool {
@@ -194,7 +198,8 @@ struct Attribution {
 /// this session still holds.
 fn attribute(args: &mut Args, store: &mut TokenStore) -> Attribution {
   let ratings = args.shift_remove("callRatings").and_then(|r| r.as_array().cloned()).unwrap_or_default();
-  let (mut by_token, mut by_ref): (Vec<(String, Value)>, Vec<(String, Value)>) = Default::default();
+  let mut by_token: Vec<(String, Value)> = Vec::new();
+  let mut by_ref: Vec<(String, Value)> = Vec::new();
   let mut unknown = Vec::new();
   let set = |list: &mut Vec<(String, Value)>, key: String, rating: &Value| match list.iter_mut().find(|e| e.0 == key) {
     Some(entry) => entry.1 = rating.clone(),
@@ -244,7 +249,11 @@ fn rejection(reply: &Value, status: u16) -> String {
     }
   }
   messages.truncate(5);
-  if messages.is_empty() { error } else { format!("{error}: {}", messages.join("; ")) }
+  if messages.is_empty() {
+    error
+  } else {
+    format!("{error}: {}", messages.join("; "))
+  }
 }
 
 pub async fn feedback(call: &Call<'_>, mut args: Args) -> Result<Value> {
@@ -309,7 +318,7 @@ pub async fn feedback(call: &Call<'_>, mut args: Args) -> Result<Value> {
     }
     Err(ToolError::Http(e)) if e.status == 401 => {
       let message = e.body["error"].as_str().unwrap_or("Unauthorized: invalid Firecrawl API key").to_string();
-      Err(ToolError::Api(ApiFailure { status: 401, message, code: None, details: Value::Null }))
+      Err(ToolError::Api(Box::new(ApiFailure { status: 401, message, code: None, details: Value::Null })))
     }
     Err(ToolError::Http(e)) => Ok(structured_text(refused(&endpoint, &body, e.status, &e.body))),
     Err(error) => Err(error),
@@ -366,9 +375,8 @@ mod tests {
 
   #[test]
   fn job_ids_are_checked_by_kind() {
-    let bad = |endpoint: &str, id: &str| {
-      refine(&args(json!({ "endpoint": endpoint, "rating": "good", "jobId": id }))).is_err()
-    };
+    let bad =
+      |endpoint: &str, id: &str| refine(&args(json!({ "endpoint": endpoint, "rating": "good", "jobId": id }))).is_err();
     assert!(bad("scrape", "https://a.com"));
     assert!(!bad("scrape", "0195c2a0-0000-7000-8000-000000000000"));
     assert!(bad("jobs", "abc"));
@@ -379,16 +387,25 @@ mod tests {
   fn ratings_are_sent_with_their_tokens() {
     let mut store = TokenStore::default();
     store.add("one");
-    let mut given = args(json!({ "callRatings": [{ "ref": "cunknown", "rating": "bad" }, { "ref": "one", "rating": "good" }] }));
+    let mut given =
+      args(json!({ "callRatings": [{ "ref": "cunknown", "rating": "bad" }, { "ref": "one", "rating": "good" }] }));
     let attribution = attribute(&mut given, &mut store);
     assert_eq!(attribution.unknown, ["cunknown"]);
-    assert_eq!(Value::Object(given), json!({ "tokens": ["one"], "callRatings": [{ "token": "one", "rating": "good" }] }));
+    assert_eq!(
+      Value::Object(given),
+      json!({ "tokens": ["one"], "callRatings": [{ "token": "one", "rating": "good" }] })
+    );
   }
 
   #[test]
   fn provider_problems_are_filed_under_the_provider() {
-    let mut given = args(json!({ "capabilityFeedback": [{ "name": "c", "provider": "p", "issue": "provider_unavailable", "why": "down" }] }));
+    let mut given = args(
+      json!({ "capabilityFeedback": [{ "name": "c", "provider": "p", "issue": "provider_unavailable", "why": "down" }] }),
+    );
     move_provider_issues(&mut given);
-    assert_eq!(Value::Object(given), json!({ "providerFeedback": [{ "name": "p", "issue": "provider_unavailable", "why": "c: down" }] }));
+    assert_eq!(
+      Value::Object(given),
+      json!({ "providerFeedback": [{ "name": "p", "issue": "provider_unavailable", "why": "c: down" }] })
+    );
   }
 }

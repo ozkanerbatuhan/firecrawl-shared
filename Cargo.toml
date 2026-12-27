@@ -2,8 +2,12 @@
 name = "firecrawl-shared"
 version = "0.1.0"
 edition = "2021"
-description = "One shared Firecrawl MCP server over local HTTP: the Firecrawl Local engine and the MCP tools in a single process."
-license = "AGPL-3.0"
+description = "One local Firecrawl MCP server shared by every AI coding session: one process and one browser instead of a set per session."
+license = "AGPL-3.0-only"
+repository = "https://github.com/ozkanerbatuhan/firecrawl-shared"
+readme = "README.md"
+keywords = ["mcp", "mcp-server", "firecrawl", "web-scraping", "claude-code"]
+categories = ["command-line-utilities"]
 publish = false
 
 [lib]

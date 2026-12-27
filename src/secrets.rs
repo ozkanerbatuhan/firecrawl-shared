@@ -10,9 +10,21 @@ pub struct Secrets {
   pub token: String,
 }
 
+/// Shortest token accepted, so that a guessed word is not one.
+pub const MIN_TOKEN: usize = 32;
+
+/// Where the log and the stored secrets are kept.
 pub fn folder() -> Result<PathBuf, String> {
-  let base = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA is not set")?;
-  Ok(PathBuf::from(base).join("firecrawl-shared"))
+  let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
+  if let Some(folder) = var("FIRECRAWL_SHARED_HOME") {
+    return Ok(folder);
+  }
+  let base = if cfg!(windows) {
+    var("LOCALAPPDATA").ok_or("LOCALAPPDATA is not set")?
+  } else {
+    var("XDG_STATE_HOME").or_else(|| Some(var("HOME")?.join(".local/state"))).ok_or("HOME is not set")?
+  };
+  Ok(base.join("firecrawl-shared"))
 }
 
 fn file() -> Result<PathBuf, String> {
@@ -23,11 +35,15 @@ pub fn save(secrets: &Secrets) -> Result<PathBuf, String> {
   let plain = json!({ "apiKey": secrets.api_key, "token": secrets.token }).to_string();
   let path = file()?;
   std::fs::create_dir_all(folder()?).map_err(|e| format!("could not create the data folder: {e}"))?;
-  std::fs::write(&path, dpapi::protect(plain.as_bytes())?).map_err(|e| format!("could not write {}: {e}", path.display()))?;
+  std::fs::write(&path, dpapi::protect(plain.as_bytes())?)
+    .map_err(|e| format!("could not write {}: {e}", path.display()))?;
   Ok(path)
 }
 
 pub fn load() -> Result<Secrets, String> {
+  if !cfg!(windows) {
+    return Err("Set FIRECRAWL_API_KEY and FIRECRAWL_SHARED_TOKEN; keys can only be stored on Windows so far.".into());
+  }
   let path = file()?;
   let sealed = std::fs::read(&path).map_err(|e| format!("could not read {}: {e}", path.display()))?;
   let plain: Value = serde_json::from_slice(&dpapi::unprotect(&sealed)?).map_err(|_| "the secrets file is damaged")?;

@@ -75,10 +75,8 @@ fn relayed(error: ToolError, context: &Context<'_>) -> ToolError {
   if *status == 401 {
     return error;
   }
-  let message = body["error"]
-    .as_str()
-    .map(str::to_string)
-    .unwrap_or_else(|| format!("Firecrawl request failed (HTTP {status})"));
+  let message =
+    body["error"].as_str().map(str::to_string).unwrap_or_else(|| format!("Firecrawl request failed (HTTP {status})"));
   let code = body["code"].as_str();
   let disabled = context
     .providers
@@ -170,7 +168,7 @@ pub fn index_refusal(error: ToolError, tool: &str, subject: &str, noun: &str) ->
       "One later retry of the same {noun} is reasonable; if it times out again, continue with other sources."
     ));
   }
-  ToolError::Api(ApiFailure { status: e.status, message: parts.join(" "), code, details: Value::Null })
+  ToolError::Api(Box::new(ApiFailure { status: e.status, message: parts.join(" "), code, details: Value::Null }))
 }
 
 #[cfg(test)]

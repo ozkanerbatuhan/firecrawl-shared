@@ -86,8 +86,7 @@ async fn read(request: reqwest::RequestBuilder, opts: &Send<'_>) -> Result<Value
   };
   let response = request.send().await.map_err(network)?;
   let status = response.status();
-  let retry_after =
-    response.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
+  let retry_after = response.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
   let bytes = response.bytes().await.map_err(network)?;
   let body = match serde_json::from_slice::<Value>(&bytes) {
     Ok(body) => js_numbers(body),
@@ -161,12 +160,12 @@ pub fn sdk_error(error: ToolError) -> ToolError {
   let details = if e.body["details"].is_null() { e.body.clone() } else { e.body["details"].clone() };
   let message =
     truthy_text(&e.body["error"]).unwrap_or_else(|| format!("Request failed with status code {}", e.status));
-  ToolError::Api(ApiFailure {
+  ToolError::Api(Box::new(ApiFailure {
     status: e.status,
     message: with_issues(message, &e.body["details"]),
     code: e.body["code"].as_str().map(str::to_string),
     details,
-  })
+  }))
 }
 
 /// The error an SDK method raises for a 200 answer that is not a success.
@@ -174,12 +173,12 @@ pub fn bad_response(body: &Value, action: &str) -> ToolError {
   let message = truthy_text(&body["error"])
     .or_else(|| truthy_text(&body["message"]))
     .unwrap_or_else(|| format!("Request failed (200) while trying to {action}"));
-  ToolError::Api(ApiFailure {
+  ToolError::Api(Box::new(ApiFailure {
     status: 200,
     message: with_issues(message, &body["details"]),
     code: body["code"].as_str().map(str::to_string),
     details: body["details"].clone(),
-  })
+  }))
 }
 
 /// Drop nulls, blank strings, empty lists and empty objects at the top level.

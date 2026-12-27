@@ -11,8 +11,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 const MIN_SCRAPE_TIMEOUT_MS: i64 = 45_000;
-const PRICE_KEYS: &[&str] =
-  &["creditsCost", "perRecord", "billing", "recordsPerUnit", "zeroDataRetentionCreditsCost"];
+const PRICE_KEYS: &[&str] = &["creditsCost", "perRecord", "billing", "recordsPerUnit", "zeroDataRetentionCreditsCost"];
 const DOCUMENT_TYPES: &[(&str, &str)] = &[
   ("doc", "application/msword"),
   ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
@@ -82,9 +81,8 @@ async fn scrape_page(call: &Call<'_>, url: &str, options: &Args) -> Result<Value
 }
 
 fn resume_delay(e: &HttpFailure) -> Option<Duration> {
-  let running = e.status == 408
-    && e.body["code"] == "SCRAPE_TIMEOUT"
-    && e.body["details"]["state"] == "processing_continues";
+  let running =
+    e.status == 408 && e.body["code"] == "SCRAPE_TIMEOUT" && e.body["details"]["state"] == "processing_continues";
   let seconds = e.body["details"]["retryAfterSeconds"]
     .as_f64()
     .or_else(|| e.retry_after.as_deref().and_then(|v| v.trim().parse().ok()))
@@ -122,7 +120,6 @@ pub async fn scrape(call: &Call<'_>, mut args: Args) -> Result<Value> {
       request_id: request_id.as_ref().and_then(Value::as_str),
       timeout: args.get("timeout").and_then(Value::as_i64),
       keep_tokens: true,
-      ..alexandria::Execute::default()
     };
     let output = alexandria::execute(call, &calls, run).await?;
     return Ok(with_structured(output.to_string(), output));
@@ -172,7 +169,10 @@ fn file_request(args: &mut Args, formats: usize) -> Result<()> {
     _ => false,
   };
   if filled("parsers") || filled("pdfOptions") {
-    return Err(ToolError::refused("invalid_request", "formats \"file\" returns the file unparsed and cannot be combined with parsers or pdfOptions."));
+    return Err(ToolError::refused(
+      "invalid_request",
+      "formats \"file\" returns the file unparsed and cannot be combined with parsers or pdfOptions.",
+    ));
   }
   args.insert("formats".into(), json!(["rawHtml"]));
   args.insert("parsers".into(), json!([]));
@@ -187,14 +187,10 @@ fn file_result(url: &str, mut data: Value, error_code: &str) -> Result<Value> {
   let content_type = data["metadata"]["contentType"].as_str().map(str::to_string);
   let media = content_type.as_deref().map(|c| c.split(';').next().unwrap_or_default().trim().to_lowercase());
   let decode = |text: &str| base64::engine::general_purpose::STANDARD.decode(text).ok();
-  let is_pdf = blob
-    .as_deref()
-    .and_then(|b| b.get(..12))
-    .and_then(decode)
-    .is_some_and(|head| head.starts_with(b"%PDF-"));
-  let generic = media.as_deref().is_none_or(|m| {
-    m.is_empty() || m == "application/octet-stream" || m == "binary/octet-stream"
-  });
+  let is_pdf =
+    blob.as_deref().and_then(|b| b.get(..12)).and_then(decode).is_some_and(|head| head.starts_with(b"%PDF-"));
+  let generic =
+    media.as_deref().is_none_or(|m| m.is_empty() || m == "application/octet-stream" || m == "binary/octet-stream");
   let final_url = data["metadata"]["url"].as_str().unwrap_or(url);
   let extension = url::Url::parse(final_url)
     .ok()
@@ -247,7 +243,8 @@ pub async fn map(call: &Call<'_>, args: Args) -> Result<Value> {
     .filter_map(|link| match link {
       Value::String(url) => Some(json!({ "url": url })),
       Value::Object(fields) => {
-        let kept = ["url", "title", "description"].into_iter().filter_map(|k| Some((k.to_string(), fields.get(k)?.clone())));
+        let kept =
+          ["url", "title", "description"].into_iter().filter_map(|k| Some((k.to_string(), fields.get(k)?.clone())));
         Some(Value::Object(kept.collect()))
       }
       _ => None,
@@ -504,10 +501,8 @@ pub async fn interact(call: &Call<'_>, args: Args) -> Result<Value> {
     body.insert("timeout".into(), timeout.clone());
   }
   body.insert("origin".into(), json!(call.origin));
-  let opts = Send {
-    timeout_ms: timeout.and_then(|t| t.as_f64()).map(|t| (t * 1000.0) as u64 + 5_000),
-    ..Send::default()
-  };
+  let opts =
+    Send { timeout_ms: timeout.and_then(|t| t.as_f64()).map(|t| (t * 1000.0) as u64 + 5_000), ..Send::default() };
   let path = format!("/v2/scrape/{}/interact", encode(&id));
   let reply = call.toolbox.api.send(Method::POST, &path, Some(&Value::Object(body)), opts).await.map_err(sdk_error)?;
   Ok(structured_text(match reply {
@@ -567,12 +562,12 @@ pub async fn parse(call: &Call<'_>, mut args: Args) -> Result<Value> {
       Value::String(text) => text.clone(),
       other => other.to_string(),
     };
-    ToolError::Api(ApiFailure {
+    ToolError::Api(Box::new(ApiFailure {
       status,
       message: format!("Parse request failed with status {status}: {text}"),
       code: body["code"].as_str().map(str::to_string),
       details: Value::Null,
-    })
+    }))
   };
   match call.toolbox.api.upload("/v2/parse", form, opts).await {
     Ok(reply) if reply["success"] == false => Err(failed(200, &reply)),

@@ -207,11 +207,8 @@ pub async fn execute(call: &Call<'_>, calls: &Value, run: Execute<'_>) -> Result
     }
     let request_id = request_id.as_str();
     async move {
-      let opts = Send {
-        request_id: Some(request_id),
-        timeout_ms: budget.map(|b| (b + 5_000).max(0) as u64),
-        ..Send::default()
-      };
+      let opts =
+        Send { request_id: Some(request_id), timeout_ms: budget.map(|b| (b + 5_000).max(0) as u64), ..Send::default() };
       call.toolbox.api.send(Method::POST, "/v2/scrape", Some(&body), opts).await
     }
   };
@@ -248,11 +245,9 @@ fn refusal(tool: &str, error: ToolError, calls: &[Value], request_id: &str, reus
     (tool, refused["code"].as_str(), refused["status"].as_u64())
   {
     let what = match calls {
-      [one] => format!(
-        "{}/{}",
-        one["provider"].as_str().unwrap_or_default(),
-        one["capability"].as_str().unwrap_or_default()
-      ),
+      [one] => {
+        format!("{}/{}", one["provider"].as_str().unwrap_or_default(), one["capability"].as_str().unwrap_or_default())
+      }
       many => format!("This batch of {} calls", many.len()),
     };
     let retry_after = &refused["retryAfterSeconds"];
@@ -289,10 +284,7 @@ async fn output(call: &Call<'_>, mut payload: Value, calls: &[Value]) -> Value {
       item["note"] = json!("The site refused this provider's request; the options did not cause it. A changed call to the same provider will most likely be refused too, so do not resend it with other options. Look for another provider of the same data with alexandria_library_search, or get the data another way.");
     }
   }
-  let hint = calls
-    .iter()
-    .any(|c| c["provider"] != "firecrawl" || c["capability"] == "find-tools")
-    .then(feedback_hint);
+  let hint = calls.iter().any(|c| c["provider"] != "firecrawl" || c["capability"] == "find-tools").then(feedback_hint);
   let hinted = |mut value: Value| {
     if let Some(hint) = &hint {
       value["feedbackTool"] = hint.clone();
@@ -550,9 +542,7 @@ fn preview(item: &Value, max_bytes: usize) -> Preview {
       .iter()
       .take(limits.rows)
       .map(|warning| match warning {
-        Value::Object(fields) => {
-          Value::Object(fields.iter().map(|(k, v)| (k.clone(), clip(v, limits, 6))).collect())
-        }
+        Value::Object(fields) => Value::Object(fields.iter().map(|(k, v)| (k.clone(), clip(v, limits, 6))).collect()),
         other => other.clone(),
       })
       .collect();
@@ -673,7 +663,8 @@ async fn related_skills(call: &Call<'_>, command: &str) -> Option<String> {
   if command.contains(SKILLS_ROOT) || query.len() < 8 {
     return None;
   }
-  let find = json!({ "provider": "firecrawl", "capability": "find-skills", "options": { "query": query, "related": true } });
+  let find =
+    json!({ "provider": "firecrawl", "capability": "find-skills", "options": { "query": query, "related": true } });
   let found = execute(call, &find, Execute::default()).await.ok()?;
   let team = |skill: &Value| skill["id"].as_str().is_some_and(|id| id.starts_with("team:"));
   let (first, rest): (Vec<Value>, Vec<Value>) = found["data"]["alexandria"][0]["data"]["skills"]
@@ -858,6 +849,9 @@ mod tests {
     let error = ToolError::user("Unknown option", json!({ "error": { "code": "invalid_option", "status": 400 } }));
     let calls = [json!({ "provider": "p", "capability": "c" })];
     let message = refusal(READ_TOOL, error, &calls, "id-1", true).message();
-    assert_eq!(message, "Unknown option p/c: invalid_option (HTTP 400). The same call will be refused again. Request ID: id-1.");
+    assert_eq!(
+      message,
+      "Unknown option p/c: invalid_option (HTTP 400). The same call will be refused again. Request ID: id-1."
+    );
   }
 }

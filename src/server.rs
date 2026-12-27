@@ -103,7 +103,8 @@ impl Server {
   /// `port` is the one clients connect to; requests addressed to any other
   /// host are refused.
   pub fn new(toolbox: Toolbox, token: &str, port: u16, log: fn(&str)) -> Arc<Self> {
-    let greeting = serde_json::from_str(include_str!("../assets/initialize.json")).expect("assets/initialize.json is valid");
+    let greeting =
+      serde_json::from_str(include_str!("../assets/initialize.json")).expect("assets/initialize.json is valid");
     Arc::new(Server {
       toolbox,
       token: digest(token),
@@ -187,12 +188,22 @@ impl Server {
   }
 
   /// Run a tool and give the JSON-RPC answer.
-  async fn call(self: Arc<Self>, id: Value, tool: String, args: Value, origin: String, tokens: Arc<Mutex<TokenStore>>) -> Value {
+  async fn call(
+    self: Arc<Self>,
+    id: Value,
+    tool: String,
+    args: Value,
+    origin: String,
+    tokens: Arc<Mutex<TokenStore>>,
+  ) -> Value {
     let running = Running::start(&self);
     let begun = Instant::now();
     let outcome = self.toolbox.call(&tool, args, &origin, tokens).await;
     drop(running);
-    if outcome.as_ref().is_ok_and(|r| r["isError"] == true && r["content"][0]["text"].as_str().is_some_and(|t| t.contains(NO_TAB))) {
+    if outcome
+      .as_ref()
+      .is_ok_and(|r| r["isError"] == true && r["content"][0]["text"].as_str().is_some_and(|t| t.contains(NO_TAB)))
+    {
       self.lost_browser.store(true, Ordering::Relaxed);
     }
     let state = match &outcome {
@@ -259,13 +270,16 @@ async fn authorize(State(server): State<Arc<Server>>, request: Request, next: Ne
 }
 
 async fn health(State(server): State<Arc<Server>>) -> Response {
-  json_response(StatusCode::OK, &json!({
-    "status": "ok",
-    "version": env!("CARGO_PKG_VERSION"),
-    "uptimeSeconds": server.started.elapsed().as_secs(),
-    "calls": server.calls(),
-    "running": server.running.load(Ordering::Relaxed)
-  }))
+  json_response(
+    StatusCode::OK,
+    &json!({
+      "status": "ok",
+      "version": env!("CARGO_PKG_VERSION"),
+      "uptimeSeconds": server.started.elapsed().as_secs(),
+      "calls": server.calls(),
+      "running": server.running.load(Ordering::Relaxed)
+    }),
+  )
 }
 
 /// There is nothing to say to a client between its requests.
@@ -288,11 +302,17 @@ async fn receive(State(server): State<Arc<Server>>, headers: HeaderMap, body: ax
     return json_response(StatusCode::BAD_REQUEST, &failure(Value::Null, -32700, "Parse error".into()));
   };
   if !message.is_object() {
-    return json_response(StatusCode::BAD_REQUEST, &failure(Value::Null, -32600, "Send one JSON-RPC message per request.".into()));
+    return json_response(
+      StatusCode::BAD_REQUEST,
+      &failure(Value::Null, -32600, "Send one JSON-RPC message per request.".into()),
+    );
   }
   let version = text(&headers, "mcp-protocol-version");
   if !version.is_empty() && !PROTOCOLS.contains(&version) {
-    return refuse(StatusCode::BAD_REQUEST, &format!("Unsupported protocol version: {version}. Supported: {}.", PROTOCOLS.join(", ")));
+    return refuse(
+      StatusCode::BAD_REQUEST,
+      &format!("Unsupported protocol version: {version}. Supported: {}.", PROTOCOLS.join(", ")),
+    );
   }
   let id = message["id"].clone();
   let Some(method) = message["method"].as_str().map(str::to_string).filter(|_| !id.is_null()) else {

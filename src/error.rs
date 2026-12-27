@@ -28,11 +28,17 @@ pub struct ApiFailure {
 #[derive(Debug, Clone)]
 pub enum ToolError {
   /// Written for the caller. `extras` becomes structuredContent.
-  User { message: String, extras: Value },
+  User {
+    message: String,
+    extras: Value,
+  },
   Http(HttpFailure),
-  Api(ApiFailure),
+  Api(Box<ApiFailure>),
   /// The connection failed before an answer arrived.
-  Network { code: &'static str, message: String },
+  Network {
+    code: &'static str,
+    message: String,
+  },
   Other(String),
 }
 
@@ -85,7 +91,8 @@ impl ToolError {
   fn api_details(&self) -> Option<Value> {
     static API_CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0-9_]{2,63}$").unwrap());
     static TRANSPORT_CODE: LazyLock<Regex> = LazyLock::new(|| {
-      Regex::new(r"^(?:ERR_[A-Z0-9_]+|ECONN[A-Z]+|ETIMEDOUT|ENOTFOUND|EPIPE|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)$").unwrap()
+      Regex::new(r"^(?:ERR_[A-Z0-9_]+|ECONN[A-Z]+|ETIMEDOUT|ENOTFOUND|EPIPE|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)$")
+        .unwrap()
     });
     let ToolError::Api(e) = self else { return None };
     let code = e.code.as_deref().filter(|c| API_CODE.is_match(c) && !TRANSPORT_CODE.is_match(c));
@@ -154,7 +161,8 @@ impl ToolError {
 }
 
 fn retry_after_seconds(details: &Value, message: &str) -> Option<Value> {
-  static RETRY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)retry after (\d+)\s*s(?:ec(?:ond)?s?)?\b").unwrap());
+  static RETRY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)retry after (\d+)\s*s(?:ec(?:ond)?s?)?\b").unwrap());
   let value = [&details["retryAfterSeconds"], &details["retry_after_seconds"]].into_iter().find(|v| !v.is_null());
   if let Some(value) = value.filter(|v| v.as_f64().is_some_and(|n| n > 0.0)) {
     return Some(value.clone());
@@ -182,12 +190,12 @@ mod tests {
 
   #[test]
   fn api_failure_is_reported_with_code_and_retry() {
-    let error = ToolError::Api(ApiFailure {
+    let error = ToolError::Api(Box::new(ApiFailure {
       status: 429,
       message: "Rate limit exceeded, please retry after 12s".into(),
       code: None,
       details: Value::Null,
-    });
+    }));
     let out = error.into_result("t", None);
     assert_eq!(out["isError"], true);
     assert_eq!(out["structuredContent"]["error"]["code"], "rate_limited");

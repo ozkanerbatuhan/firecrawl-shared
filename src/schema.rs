@@ -65,7 +65,10 @@ pub fn runtime_inputs(tools: &[Value]) -> HashMap<String, Value> {
     match name.as_str() {
       "firecrawl_scrape" => {
         accept_options(schema, &query_options, &json_options);
-        extend_enum(&mut schema["properties"]["formats"]["items"], &["json", "query", "audio", "network", "file", "pdf"]);
+        extend_enum(
+          &mut schema["properties"]["formats"]["items"],
+          &["json", "query", "audio", "network", "file", "pdf"],
+        );
         schema["properties"]["alexandria"] =
           json!({ "anyOf": [call, { "type": "array", "items": call, "minItems": 1, "maxItems": 20 }] });
         schema["properties"]["requestId"] = json!({ "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" });
@@ -342,10 +345,8 @@ pub fn validate(schema: &Value, value: &Value) -> Result<Map<String, Value>, Vec
 }
 
 pub fn describe(tool: &str, issues: &[Issue]) -> String {
-  let list: Vec<String> = issues
-    .iter()
-    .map(|i| format!("{}: {}", if i.path.is_empty() { "root" } else { &i.path }, i.message))
-    .collect();
+  let list: Vec<String> =
+    issues.iter().map(|i| format!("{}: {}", if i.path.is_empty() { "root" } else { &i.path }, i.message)).collect();
   format!(
     "Tool '{tool}' parameter validation failed: {}. Please check the parameter types and values according to the tool's schema.",
     list.join(", ")
@@ -633,7 +634,9 @@ mod tests {
 
   #[test]
   fn strict_tools_refuse_unknown_keys_and_others_drop_them() {
-    assert!(parsed("alexandria_library_search", json!({ "command": "ls", "x": 1 })).unwrap_err().contains("Unrecognized key: \"x\""));
+    assert!(parsed("alexandria_library_search", json!({ "command": "ls", "x": 1 }))
+      .unwrap_err()
+      .contains("Unrecognized key: \"x\""));
     assert_eq!(parsed("firecrawl_map", json!({ "url": "a.com", "x": 1 })).unwrap(), json!({ "url": "https://a.com" }));
   }
 

@@ -3,3 +3,6 @@ __pycache__/
 *.log
 *.jsonl
 /out
+.env
+secrets.dat
+*.dpapi

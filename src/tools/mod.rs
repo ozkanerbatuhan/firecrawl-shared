@@ -102,8 +102,7 @@ impl Toolbox {
     if tool == "firecrawl_feedback" {
       account::refine(&args).map_err(|issues| schema::describe(tool, &issues))?;
     }
-    refine(tool, &args)
-      .map_err(|issue| schema::describe(tool, std::slice::from_ref(&issue)))?;
+    refine(tool, &args).map_err(|issue| schema::describe(tool, std::slice::from_ref(&issue)))?;
     let call = Call { toolbox: self, tool, origin, tokens };
     Ok(match dispatch(&call, args).await {
       Ok(mut result) => {
@@ -246,7 +245,13 @@ impl Call<'_> {
   }
 
   /// A request that names its origin in a header, as the ones without a body do.
-  pub async fn with_origin(&self, method: Method, path: &str, body: Option<&Value>, timeout_ms: Option<u64>) -> Result<Value> {
+  pub async fn with_origin(
+    &self,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+    timeout_ms: Option<u64>,
+  ) -> Result<Value> {
     let opts = Send { origin_header: Some(self.origin), timeout_ms, ..Send::default() };
     self.toolbox.api.send(method, path, body, opts).await
   }
