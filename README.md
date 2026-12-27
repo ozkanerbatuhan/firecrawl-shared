@@ -94,7 +94,7 @@ The program is `target/release/firecrawl-shared`. On Windows, go on with
 
 Any client that speaks MCP over Streamable HTTP and can send a header should work with these values:
 
-| | |
+| Setting | Value |
 |---|---|
 | URL | `http://127.0.0.1:8770/mcp` |
 | Header | `Authorization: Bearer <your token>` |
@@ -118,19 +118,23 @@ tested so far. If you try Cursor, Codex, VS Code, Windsurf or another client, a
 
 ## How it works
 
+Before, every session has its own set:
+
 ```mermaid
 flowchart LR
-  subgraph before["Before: one set per session"]
-    A1[session 1] --> R1[Rust + 2 Node.js] --> C1[Chrome]
-    A2[session 2] --> R2[Rust + 2 Node.js] --> C2[Chrome]
-    A3[session 3] --> R3[Rust + 2 Node.js] --> C3[Chrome]
-  end
-  subgraph after["With firecrawl-shared"]
-    B1[session 1] --> S[firecrawl-shared]
-    B2[session 2] --> S
-    B3[session 3] --> S
-    S --> C[Chrome, when needed]
-  end
+  A1[session] --> R1[Rust + 2 Node.js] --> C1[Chrome]
+  A2[session] --> R2[Rust + 2 Node.js] --> C2[Chrome]
+  A3[session] --> R3[Rust + 2 Node.js] --> C3[Chrome]
+```
+
+With firecrawl-shared, they use one:
+
+```mermaid
+flowchart LR
+  B1[session] --> S[firecrawl-shared]
+  B2[session] --> S
+  B3[session] --> S
+  S --> C[Chrome, when needed]
 ```
 
 The scraping engine is Firecrawl's own [`firecrawl-local`](https://github.com/firecrawl/firecrawl/tree/main/apps/local)
