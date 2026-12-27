@@ -26,13 +26,14 @@ from contextlib import contextmanager
 from ctypes import wintypes
 from xml.sax.saxutils import escape
 
-FOLDER = pathlib.Path(os.environ["LOCALAPPDATA"]) / "firecrawl-shared"
+FOLDER = pathlib.Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "firecrawl-shared"
 EXE = FOLDER / "firecrawl-shared.exe"
 SECRETS = FOLDER / "secrets.dat"
 BACKUPS = FOLDER / "backups"
 TASK = "FirecrawlShared"
 PORT = 8770
 NAME = "firecrawl"
+URL = f"http://127.0.0.1:{PORT}/mcp"
 NO_WINDOW = 0x08000000
 
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
@@ -110,6 +111,8 @@ def dump(config):
 
 
 def read(path):
+    if not path.exists():
+        raise SystemExit(f"{path} does not exist; start Claude Code once, so that it writes its config")
     text = path.read_bytes().decode("utf-8")
     config = json.loads(text)
     if dump(config) != text.rstrip("\n"):
@@ -118,10 +121,13 @@ def read(path):
 
 
 def replace_entry(path, entry):
-    """Swap the firecrawl entry and nothing else."""
+    """Swap the firecrawl entry and nothing else. No entry takes it out."""
     with locked(path):
         text, config = read(path)
-        config["mcpServers"][NAME] = entry
+        if entry is None:
+            config.get("mcpServers", {}).pop(NAME, None)
+        else:
+            config.setdefault("mcpServers", {})[NAME] = entry
         fresh = path.with_name(f"{path.name}.{secrets.token_hex(4)}.tmp")
         fresh.write_bytes((dump(config) + text[len(text.rstrip("\n")):]).encode("utf-8"))
         os.replace(fresh, path)
@@ -184,6 +190,8 @@ def install(options):
     key, token = key or kept.get("apiKey"), kept.get("token") or secrets.token_hex(32)
     if not key:
         raise SystemExit("no Firecrawl key: set FIRECRAWL_API_KEY, or keep it in the current firecrawl entry")
+    if not options.exe.is_file():
+        raise SystemExit(f"{options.exe} does not exist")
     FOLDER.mkdir(exist_ok=True)
     stop_server()
     shutil.copy2(options.exe, EXE)
@@ -202,15 +210,15 @@ def switch_on(options):
     BACKUPS.mkdir(exist_ok=True)
     backup = BACKUPS / f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{options.config.name}.dpapi"
     old = entry_of(options.config)
-    if old and old.get("type") == "http":
-        raise SystemExit("the firecrawl entry already points at an HTTP server")
+    if old and old.get("url") == URL:
+        raise SystemExit("the firecrawl entry already points at the shared server")
     content = options.config.read_bytes()
     backup.write_bytes(dpapi(content, True))
     if dpapi(backup.read_bytes(), False) != content:
         raise SystemExit("the backup does not read back; nothing was changed")
     replace_entry(options.config, {
         "type": "http",
-        "url": f"http://127.0.0.1:{PORT}/mcp",
+        "url": URL,
         "headers": {"Authorization": f"Bearer {token}"},
     })
     print("backup:", backup)
@@ -221,9 +229,9 @@ def switch_off(options):
     backup = options.backup or max(BACKUPS.glob(f"*-{options.config.name}.dpapi"), default=None)
     if not backup:
         raise SystemExit("no backup found")
-    entry = json.loads(dpapi(backup.read_bytes(), False))["mcpServers"][NAME]
+    entry = json.loads(dpapi(backup.read_bytes(), False)).get("mcpServers", {}).get(NAME)
     replace_entry(options.config, entry)
-    print("firecrawl entry restored from", backup)
+    print("firecrawl entry", "restored from" if entry else "removed; there was none in", backup)
 
 
 def uninstall(_):
@@ -250,6 +258,8 @@ def main():
     for name in ("on", "uninstall", "status"):
         commands.add_parser(name)
     options = parser.parse_args()
+    if sys.platform != "win32":
+        raise SystemExit("this script is for Windows; see 'Linux and macOS' in README.md")
     actions = {"install": install, "on": switch_on, "off": switch_off, "uninstall": uninstall, "status": status}
     actions[options.command](options)
 
