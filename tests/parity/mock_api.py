@@ -4,6 +4,7 @@ It records every request and answers from a table the test sets for each case.
 """
 import json
 import re
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +15,15 @@ VOLATILE = {
     "sec-fetch-mode", "accept-language", "transfer-encoding",
 }
 DEFAULT = (200, {"success": True, "data": {}})
+
+
+class QuietServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        """A client that hangs up is part of the tests; anything else is worth a trace."""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 class MockApi:
@@ -34,8 +44,7 @@ class MockApi:
 
             do_GET = do_POST = do_DELETE = do_PATCH = do_PUT = handle_any
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.server.daemon_threads = True
+        self.server = QuietServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 

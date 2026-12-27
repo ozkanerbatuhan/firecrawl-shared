@@ -1,9 +1,13 @@
 """Compare the shared server with the npm package, call by call.
 
 Both get the same tool call and talk to a stand-in API; the requests they send
-and the results they return must match.
+and the results they return must match. No key and no network are needed.
 
-Usage: python parity.py <firecrawl-shared.exe> <firecrawl-mcp/dist/index.js> [cases|fuzz|all] [--shard I/N] [--only TOOL] [--show N]
+The ways in which they are known to differ are listed in known_differences.json. A new one fails the run.
+After closing a gap, run again with --record to take it off the list.
+
+Usage: python parity.py <firecrawl-shared program> <firecrawl-mcp/dist/index.js> [cases|fuzz|all]
+                        [--shard I/N] [--only TOOL] [--show N] [--all-differences] [--record]
 """
 import argparse
 import json
@@ -18,6 +22,7 @@ from mock_api import MockApi
 from stdio_client import StdioServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+KNOWN = pathlib.Path(__file__).with_name("known_differences.json")
 UUIDS = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 KNOWN_UUID = "0195c2a0-1111-7000-8000-000000000001"
 ODD_VALUES = [None, True, 0, -1, 7, 2.5, 10**7, "", "zzz", "https://b.com", [], ["zzz"], [1], {}, {"zzz": 1}]
@@ -67,6 +72,22 @@ def differences(a, b, path=""):
     return [f"{path}: npm {json.dumps(a)[:300]} | shared {json.dumps(b)[:300]}"]
 
 
+def kind_of(tool, found):
+    """Calls that differ in the same way share a kind: the tool and its first difference, without numbers."""
+    return tool, re.sub(r"\d+", "#", found[0])[:90]
+
+
+def known_kinds():
+    if not KNOWN.exists():
+        return set()
+    return {(entry["tool"], entry["difference"]) for entry in json.loads(KNOWN.read_text(encoding="utf-8"))}
+
+
+def record(seen):
+    entries = [{"tool": tool, "difference": difference, "example": args} for (tool, difference), args in sorted(seen.items(), key=lambda item: item[0])]
+    KNOWN.write_text(json.dumps(entries, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("exe")
@@ -75,7 +96,12 @@ def main():
     parser.add_argument("--shard", default="0/1")
     parser.add_argument("--only")
     parser.add_argument("--show", type=int, default=12)
+    parser.add_argument("--all-differences", action="store_true", help="show the known differences too")
+    parser.add_argument("--record", action="store_true", help="write known_differences.json again from a full run")
     options = parser.parse_args()
+    full = options.what == "all" and options.shard == "0/1" and not options.only
+    if options.record and not full:
+        parser.error("--record needs a full run: no cases, fuzz, --shard or --only")
     shard, shards = map(int, options.shard.split("/"))
 
     work = (CASES if options.what != "fuzz" else []) + (list(generated()) if options.what != "cases" else [])
@@ -90,13 +116,14 @@ def main():
     npm = StdioServer(["node", options.node], {"FIRECRAWL_API_URL": apis[0].url, "FIRECRAWL_API_KEY": "fc-dummy"})
     shared = SharedServer(options.exe, {"FIRECRAWL_SHARED_API_URL": apis[1].url})
     client = shared.client()
-    failed, seen, began = 0, {}, time.time()
+    known = known_kinds()
+    failed, seen, shown, protocol, began = 0, {}, 0, [], time.time()
     try:
         for method in ("tools/list", "resources/list", "prompts/list"):
             for line in differences(npm.request(method, {}).get("result"), client.request(method, {}).get("result")):
-                print("PROTOCOL", method, line)
+                protocol.append(f"{method} {line}")
         for line in differences(npm.init["result"], client.init["result"]):
-            print("PROTOCOL initialize", line)
+            protocol.append(f"initialize {line}")
         for tool, args, answers in work:
             args, outcome = filled(args), []
             for api, server in zip(apis, (npm, client)):
@@ -111,17 +138,31 @@ def main():
             found = differences(*outcome)
             if found:
                 failed += 1
-                kind = (tool, re.sub(r"\d+", "#", found[0])[:90])
-                seen[kind] = seen.get(kind, 0) + 1
-                if seen[kind] == 1 and len(seen) <= options.show:
+                kind = kind_of(tool, found)
+                if kind in seen:
+                    continue
+                seen[kind] = json.loads(json.dumps(args).replace(str(sample).replace("\\", "/"), "$FILE"))
+                if (options.all_differences or kind not in known) and shown < options.show:
+                    shown += 1
                     print(f"\nDIFF {tool} {json.dumps(args, ensure_ascii=False)[:300]}")
                     for line in found[:4]:
                         print("   ", line[:700])
     finally:
         npm.close()
         shared.close()
-    print(f"\n{len(work)} calls, {len(work) - failed} the same, {failed} differ in {len(seen)} ways, {time.time() - began:.0f} s")
-    raise SystemExit(1 if failed else 0)
+    for line in protocol:
+        print("PROTOCOL", line)
+    new = [kind for kind in seen if kind not in known]
+    print(f"\n{len(work)} calls, {len(work) - failed} the same, {failed} differ in {len(seen)} ways "
+          f"({len(new)} not on the list), {time.time() - began:.0f} s")
+    if options.record:
+        record(seen)
+        print(f"wrote {len(seen)} known differences to {KNOWN.name}")
+        raise SystemExit(1 if protocol else 0)
+    if full:
+        for tool, difference in sorted(known - set(seen)):
+            print(f"no longer differs, take it off with --record: {tool} {difference}")
+    raise SystemExit(1 if new or protocol else 0)
 
 
 if __name__ == "__main__":

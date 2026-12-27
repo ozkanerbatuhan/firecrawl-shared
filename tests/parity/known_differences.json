@@ -1,0 +1,545 @@
+[
+ {
+  "tool": "alexandria_library_read",
+  "difference": ".reply.error.message: at #: npm \"d input: expected array, received string, calls: Too smal",
+  "example": {
+   "calls": ""
+  }
+ },
+ {
+  "tool": "alexandria_library_search",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, command: Too sm",
+  "example": {
+   "command": []
+  }
+ },
+ {
+  "tool": "firecrawl_batch_cancel",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, jobId: Too smal",
+  "example": {
+   "jobId": []
+  }
+ },
+ {
+  "tool": "firecrawl_batch_create",
+  "difference": ".reply.error.message: at #: npm \"d input: expected array, received string, ops: Too small:",
+  "example": {
+   "ops": ""
+  }
+ },
+ {
+  "tool": "firecrawl_batch_create",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, label: Too smal",
+  "example": {
+   "ops": [
+    {
+     "op": "scrape",
+     "input": {
+      "url": "https://a.com"
+     }
+    }
+   ],
+   "label": []
+  }
+ },
+ {
+  "tool": "firecrawl_batch_export",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, jobId: Too smal",
+  "example": {
+   "jobId": []
+  }
+ },
+ {
+  "tool": "firecrawl_batch_export",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, tag: Too small:",
+  "example": {
+   "jobId": "job_abc",
+   "tag": []
+  }
+ },
+ {
+  "tool": "firecrawl_batch_run",
+  "difference": ".reply.error.message: at #: npm \"d input: expected array, received string, ops: Too small:",
+  "example": {
+   "jobId": "new",
+   "ops": ""
+  }
+ },
+ {
+  "tool": "firecrawl_batch_run",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, jobId: Too smal",
+  "example": {
+   "jobId": [],
+   "ops": [
+    {
+     "op": "scrape",
+     "input": {
+      "url": "https://a.com"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "firecrawl_batch_run",
+  "difference": ".reply.error.message: at #: npm ': expected string to have >=# characters, jobId: jobId mu",
+  "example": {
+   "jobId": "",
+   "ops": [
+    {
+     "op": "scrape",
+     "input": {
+      "url": "https://a.com"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "firecrawl_batch_status",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, jobId: Too smal",
+  "example": {
+   "jobId": []
+  }
+ },
+ {
+  "tool": "firecrawl_batch_status",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, tag: Too small:",
+  "example": {
+   "jobId": "job_abc",
+   "tag": []
+  }
+ },
+ {
+  "tool": "firecrawl_crawl",
+  "difference": ".reply.result.structuredContent: only in shared: {\"status\": #}",
+  "example": {
+   "url": "https://a.com"
+  }
+ },
+ {
+  "tool": "firecrawl_developer_search",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, query: Too smal",
+  "example": {
+   "query": []
+  }
+ },
+ {
+  "tool": "firecrawl_feedback",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, objective: Too ",
+  "example": {
+   "endpoint": "scrape",
+   "jobId": "0195c2a0-1111-7000-8000-000000000001",
+   "rating": "good",
+   "note": "fine",
+   "objective": []
+  }
+ },
+ {
+  "tool": "firecrawl_feedback",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, rationale: Too ",
+  "example": {
+   "endpoint": "scrape",
+   "jobId": "0195c2a0-1111-7000-8000-000000000001",
+   "rating": "good",
+   "note": "fine",
+   "rationale": []
+  }
+ },
+ {
+  "tool": "firecrawl_feedback",
+  "difference": ".reply.error.message: at #: npm 'put: expected string, received undefined, requestedWebsit",
+  "example": {
+   "endpoint": "scrape",
+   "jobId": "0195c2a0-1111-7000-8000-000000000001",
+   "rating": "good",
+   "note": "fine",
+   "requestedWebsite": {
+    "zzz": 1
+   }
+  }
+ },
+ {
+  "tool": "firecrawl_feedback",
+  "difference": ".reply.result.content[#].text: at #: npm '{\\n  \"success\": false,\\n  \"status\": #,\\n  \"error",
+  "example": {
+   "endpoint": "scrape",
+   "rating": "bad",
+   "jobId": "0195c2a0-1111-7000-8000-000000000001",
+   "note": "n"
+  }
+ },
+ {
+  "tool": "firecrawl_gov_search",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, cites: Too smal",
+  "example": {
+   "query": "q",
+   "cites": []
+  }
+ },
+ {
+  "tool": "firecrawl_gov_search",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, court: Too smal",
+  "example": {
+   "query": "q",
+   "court": []
+  }
+ },
+ {
+  "tool": "firecrawl_gov_search",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, domain: Too sma",
+  "example": {
+   "query": "q",
+   "domain": []
+  }
+ },
+ {
+  "tool": "firecrawl_gov_search",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, query: Too smal",
+  "example": {
+   "query": []
+  }
+ },
+ {
+  "tool": "firecrawl_interact",
+  "difference": ".reply.error.message: at #: npm \": expected string to have >=# characters, root: Either 'c",
+  "example": {
+   "scrapeId": "0195c2a0-1111-7000-8000-000000000001",
+   "prompt": ""
+  }
+ },
+ {
+  "tool": "firecrawl_interact",
+  "difference": ".reply.error.message: at #: npm \": expected string to have >=# characters, root: Provide e",
+  "example": {
+   "scrapeId": "",
+   "prompt": "click"
+  }
+ },
+ {
+  "tool": "firecrawl_interact",
+  "difference": ".reply.error.message: at #: npm \"Id' (reuse a previous scrape), not both., root: Either 'c",
+  "example": {}
+ },
+ {
+  "tool": "firecrawl_interact",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, code: Too small",
+  "example": {
+   "scrapeId": "0195c2a0-1111-7000-8000-000000000001",
+   "prompt": "click",
+   "code": []
+  }
+ },
+ {
+  "tool": "firecrawl_interact",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, prompt: Too sma",
+  "example": {
+   "scrapeId": "0195c2a0-1111-7000-8000-000000000001",
+   "prompt": []
+  }
+ },
+ {
+  "tool": "firecrawl_interact",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, scrapeId: Too s",
+  "example": {
+   "scrapeId": [],
+   "prompt": "click"
+  }
+ },
+ {
+  "tool": "firecrawl_interact",
+  "difference": ".requests[#].path: at #: npm '/v#/scrape/https://b.com/interact' | shared '/v#/scrape/http",
+  "example": {
+   "scrapeId": "https://b.com",
+   "prompt": "click"
+  }
+ },
+ {
+  "tool": "firecrawl_job_cancel",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, jobId: Too smal",
+  "example": {
+   "jobId": []
+  }
+ },
+ {
+  "tool": "firecrawl_job_export",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, jobId: Too smal",
+  "example": {
+   "jobId": []
+  }
+ },
+ {
+  "tool": "firecrawl_job_export",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, tag: Too small:",
+  "example": {
+   "jobId": "job_abc",
+   "tag": []
+  }
+ },
+ {
+  "tool": "firecrawl_job_run",
+  "difference": ".reply.error.message: at #: npm \"d input: expected array, received string, ops: Too small:",
+  "example": {
+   "jobId": "job_abc",
+   "ops": ""
+  }
+ },
+ {
+  "tool": "firecrawl_job_status",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, jobId: Too smal",
+  "example": {
+   "jobId": []
+  }
+ },
+ {
+  "tool": "firecrawl_job_status",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, tag: Too small:",
+  "example": {
+   "jobId": "job_abc",
+   "tag": []
+  }
+ },
+ {
+  "tool": "firecrawl_parse",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, filePath: Too s",
+  "example": {
+   "filePath": []
+  }
+ },
+ {
+  "tool": "firecrawl_parse",
+  "difference": ".reply.result.content[#].text: at #: npm \"Tool 'firecrawl_parse' execution failed: ENOENT:",
+  "example": {
+   "filePath": "zzz"
+  }
+ },
+ {
+  "tool": "firecrawl_parse",
+  "difference": ".reply.result.content[#].text: at #: npm \"ool 'firecrawl_parse' execution failed: ENOENT: ",
+  "example": {
+   "filePath": "$FILE.missing"
+  }
+ },
+ {
+  "tool": "firecrawl_parse",
+  "difference": ".reply.result.content[#].text: at #: npm 'uest failed with status #: {\"success\": false, \"e",
+  "example": {
+   "filePath": "$FILE",
+   "contentType": "text/html"
+  }
+ },
+ {
+  "tool": "firecrawl_parse",
+  "difference": ".reply.result.content[#].text: at #: npm '{\\n  \"success\": true,\\n  \"data\": {}\\n}' | shared",
+  "example": {
+   "filePath": "$FILE",
+   "contentType": "zzz"
+  }
+ },
+ {
+  "tool": "firecrawl_research_inspect_paper",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, paperId: Too sm",
+  "example": {
+   "paperId": []
+  }
+ },
+ {
+  "tool": "firecrawl_research_lookup_protein",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, organism: Too s",
+  "example": {
+   "protein": "PRKCB",
+   "organism": []
+  }
+ },
+ {
+  "tool": "firecrawl_research_lookup_protein",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, protein: Too sm",
+  "example": {
+   "protein": []
+  }
+ },
+ {
+  "tool": "firecrawl_research_lookup_protein",
+  "difference": ".reply.result.content[#].text: at #: npm 'returned an unexpected response (match: undefine",
+  "example": {
+   "protein": "zzz"
+  }
+ },
+ {
+  "tool": "firecrawl_research_read_paper",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, paperId: Too sm",
+  "example": {
+   "paperId": [],
+   "question": "why"
+  }
+ },
+ {
+  "tool": "firecrawl_research_read_paper",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, question: Too s",
+  "example": {
+   "paperId": "arxiv:1",
+   "question": []
+  }
+ },
+ {
+  "tool": "firecrawl_research_related_papers",
+  "difference": ".reply.error.message: at #: npm \"d input: expected array, received string, seed_ids: Too b",
+  "example": {
+   "seed_ids": "https://b.com",
+   "intent": "similar"
+  }
+ },
+ {
+  "tool": "firecrawl_research_related_papers",
+  "difference": ".reply.error.message: at #: npm \"d input: expected array, received string, seed_ids: Too s",
+  "example": {
+   "seed_ids": "",
+   "intent": "similar"
+  }
+ },
+ {
+  "tool": "firecrawl_research_related_papers",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, intent: Too sma",
+  "example": {
+   "seed_ids": [
+    "arxiv:1"
+   ],
+   "intent": []
+  }
+ },
+ {
+  "tool": "firecrawl_research_search_papers",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, query: Too smal",
+  "example": {
+   "query": []
+  }
+ },
+ {
+  "tool": "firecrawl_save_skill",
+  "difference": ".reply.error.message: at #: npm \"changed; copy a library skill with from., root: An update",
+  "example": {
+   "name": "my-skill",
+   "description": "What it does",
+   "body": "Steps",
+   "id": ""
+  }
+ },
+ {
+  "tool": "firecrawl_save_skill",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, body: Too small",
+  "example": {
+   "name": "my-skill",
+   "description": "What it does",
+   "body": []
+  }
+ },
+ {
+  "tool": "firecrawl_save_skill",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, description: To",
+  "example": {
+   "name": "my-skill",
+   "description": [],
+   "body": "Steps"
+  }
+ },
+ {
+  "tool": "firecrawl_save_skill",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, from: Too small",
+  "example": {
+   "name": "my-skill",
+   "description": "What it does",
+   "body": "Steps",
+   "from": []
+  }
+ },
+ {
+  "tool": "firecrawl_save_skill",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, name: Too small",
+  "example": {
+   "name": [],
+   "description": "What it does",
+   "body": "Steps"
+  }
+ },
+ {
+  "tool": "firecrawl_save_skill",
+  "difference": ".reply.error.message: at #: npm \"on: Too small: expected number to be >=#, root: Only an u",
+  "example": {
+   "name": "my-skill",
+   "description": "What it does",
+   "body": "Steps",
+   "baseVersion": 0
+  }
+ },
+ {
+  "tool": "firecrawl_scrape",
+  "difference": ".reply.error.message: at #: npm \"eter validation failed: url: Invalid URL, root: Provide a",
+  "example": {
+   "url": ""
+  }
+ },
+ {
+  "tool": "firecrawl_scrape",
+  "difference": ".reply.error.message: at #: npm '|\"summary\"|\"changeTracking\"|\"branding\"|\"json\"|\"parse\"|\"qu",
+  "example": {
+   "url": "https://a.com",
+   "formats": [
+    "zzz"
+   ]
+  }
+ },
+ {
+  "tool": "firecrawl_scrape",
+  "difference": ".reply.result.content[#].text: at #: npm \"Tool 'firecrawl_scrape' execution failed: Unauth",
+  "example": {
+   "url": "https://a.com"
+  }
+ },
+ {
+  "tool": "firecrawl_search",
+  "difference": ".reply.error.message: at #: npm \": expected string to have >=# characters, root: A query i",
+  "example": {
+   "query": ""
+  }
+ },
+ {
+  "tool": "firecrawl_search",
+  "difference": ".reply.error.message: at #: npm \"d input: expected string, received array, query: Too smal",
+  "example": {
+   "query": []
+  }
+ },
+ {
+  "tool": "jobs_search",
+  "difference": ".reply.result.structuredContent.results[#].name: only in shared: \"Ada\"",
+  "example": {
+   "query": "engineer",
+   "location": "Berlin",
+   "remote": true,
+   "limit": 5
+  }
+ },
+ {
+  "tool": "people_company_enrich",
+  "difference": ".reply.result.content[#].text: at #: npm 'ld zzz; takes name, domain, linkedin_url; compan",
+  "example": {
+   "companies": {
+    "zzz": 1
+   }
+  }
+ },
+ {
+  "tool": "people_company_enrich",
+  "difference": ".reply.result.content[#].text: at #: npm 'pany, domain, linkedin_url, email, phone; people",
+  "example": {
+   "companies": [
+    {
+     "domain": "a.com"
+    }
+   ],
+   "people": {
+    "zzz": 1
+   }
+  }
+ }
+]

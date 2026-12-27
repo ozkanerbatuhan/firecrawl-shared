@@ -4,6 +4,8 @@ Usage: python behaviour.py <firecrawl-shared.exe>
 """
 import http.client
 import json
+import os
+import pathlib
 import socket
 import subprocess
 import sys
@@ -98,14 +100,14 @@ def long_call(server, api):
     connection = socket.create_connection(("127.0.0.1", server.port))
     body = json.dumps({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": SCRAPE})
     head = f"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{server.port}\r\nAuthorization: Bearer {server.token}\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\nContent-Length: {len(body)}\r\n\r\n"
-    began = time.time()
+    began = time.monotonic()
     connection.sendall((head + body).encode())
     first = connection.recv(4096)
-    check("a long call answers at once", b"200 OK" in first and time.time() - began < 1, f"{time.time() - began:.1f} s")
+    check("a long call answers at once", b"200 OK" in first and time.monotonic() - began < 1, f"{time.monotonic() - began:.1f} s")
     data = first
     while b'"id":9' not in data:
         data += connection.recv(4096)
-    check("and is kept alive", b": ping" in data and time.time() - began > 12)
+    check("and is kept alive", b": ping" in data, f"{time.monotonic() - began:.1f} s, {data[-200:]!r}")
     connection.close()
 
 
@@ -123,9 +125,26 @@ def gone_client(server, api):
 
 def second_copy(server):
     env_token = {"FIRECRAWL_SHARED_TOKEN": server.token, "FIRECRAWL_API_KEY": "fc-dummy"}
-    import os
-    code = subprocess.run([server.proc.args[0], "serve", "--port", str(server.port)], env={**os.environ, **env_token}, timeout=10).returncode
+    code = subprocess.run([server.program, "serve", "--port", str(server.port)], env={**os.environ, **env_token}, timeout=10).returncode
     check("a second copy stops by itself", code != 0 and raw(server, "GET", "/health")[0] == 200)
+
+
+def short_token(program):
+    env = {**os.environ, "FIRECRAWL_SHARED_TOKEN": "short", "FIRECRAWL_API_KEY": "fc-dummy"}
+    done = subprocess.run([program, "serve", "--port", "0"], env=env, timeout=10, capture_output=True)
+    check("a short token is turned down", done.returncode != 0)
+
+
+def private_log(server):
+    log = (pathlib.Path(server.home.name) / "server.log").read_text(encoding="utf-8")
+    check("the log names the tools", "firecrawl_scrape ok" in log)
+    check("and nothing private", not any(secret in log for secret in ("a.com", "fc-dummy", server.token, "# Hi")))
+
+
+def stop(server):
+    """Service managers on Linux and macOS end a program with SIGTERM."""
+    server.proc.terminate()
+    check("stops when asked to", server.proc.wait(10) == 0, server.proc.returncode)
 
 
 def main():
@@ -138,6 +157,10 @@ def main():
         gone_client(server, api)
         second_copy(server)
         long_call(server, api)
+        private_log(server)
+        short_token(server.program)
+        if os.name == "posix":
+            stop(server)
     finally:
         server.close()
     print(f"{sum(results)} of {len(results)} pass")

@@ -2,9 +2,12 @@
 import http.client
 import json
 import os
+import pathlib
 import secrets
+import shutil
 import socket
 import subprocess
+import tempfile
 import time
 
 
@@ -55,9 +58,15 @@ class SharedServer:
     def __init__(self, exe, env=None):
         self.port, self.token = free_port(), secrets.token_hex(32)
         full = dict(os.environ)
-        full.update({"FIRECRAWL_SHARED_TOKEN": self.token, "FIRECRAWL_API_KEY": "fc-dummy"})
+        # Its own log, so that a test does not write to the one of an installed server.
+        self.home = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        full.update({
+            "FIRECRAWL_SHARED_TOKEN": self.token, "FIRECRAWL_API_KEY": "fc-dummy", "FIRECRAWL_SHARED_HOME": self.home.name,
+        })
         full.update(env or {})
-        self.proc = subprocess.Popen([exe, "serve", "--port", str(self.port)], env=full)
+        # The full path, with .exe added on Windows.
+        self.program = shutil.which(str(pathlib.Path(exe).resolve())) or exe
+        self.proc = subprocess.Popen([self.program, "serve", "--port", str(self.port)], env=full, stdout=subprocess.DEVNULL)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", self.port), 0.2).close()
@@ -74,3 +83,4 @@ class SharedServer:
     def close(self):
         self.proc.kill()
         self.proc.wait(10)
+        self.home.cleanup()
