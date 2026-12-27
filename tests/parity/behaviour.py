@@ -9,6 +9,7 @@ import pathlib
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -124,15 +125,33 @@ def gone_client(server, api):
 
 
 def second_copy(server):
-    env_token = {"FIRECRAWL_SHARED_TOKEN": server.token, "FIRECRAWL_API_KEY": "fc-dummy"}
+    env_token = {"FIRECRAWL_SHARED_TOKEN": server.token, "FIRECRAWL_API_KEY": "fc-dummy", "FIRECRAWL_SHARED_HOME": server.home.name}
     code = subprocess.run([server.program, "serve", "--port", str(server.port)], env={**os.environ, **env_token}, timeout=10).returncode
     check("a second copy stops by itself", code != 0 and raw(server, "GET", "/health")[0] == 200)
 
 
 def short_token(program):
-    env = {**os.environ, "FIRECRAWL_SHARED_TOKEN": "short", "FIRECRAWL_API_KEY": "fc-dummy"}
-    done = subprocess.run([program, "serve", "--port", "0"], env=env, timeout=10, capture_output=True)
+    with tempfile.TemporaryDirectory() as home:
+        env = {**os.environ, "FIRECRAWL_SHARED_TOKEN": "short", "FIRECRAWL_API_KEY": "fc-dummy", "FIRECRAWL_SHARED_HOME": home}
+        done = subprocess.run([program, "serve", "--port", "0"], env=env, timeout=10, capture_output=True)
     check("a short token is turned down", done.returncode != 0)
+
+
+def without_key(program, api):
+    """It starts, lists the tools the package lists, and passes on what Firecrawl says about a key."""
+    server = SharedServer(program, {"FIRECRAWL_SHARED_API_URL": api.url, "FIRECRAWL_API_KEY": None})
+    try:
+        client = server.client("no-key")
+        tools = [tool["name"] for tool in client.request("tools/list", {})["result"]["tools"]]
+        check("starts without a key", len(tools) == 28 and "firecrawl_scrape" in tools, len(tools))
+        api.reset([("POST", ".", 200, PAGE)])
+        check("and reads a page", "# Hi" in json.dumps(client.request("tools/call", SCRAPE)))
+        refusal = "Sign up for a free API key.\n\nOr run `firecrawl-local login`, which signs you in."
+        api.reset([("GET", ".", 401, {"error": refusal})])
+        said = client.request("tools/call", {"name": "firecrawl_credit_usage", "arguments": {}})["result"]["content"][0]["text"]
+        check("and says how to add one", said.startswith("Sign up") and "FIRECRAWL_API_KEY" in said and "login" not in said, said)
+    finally:
+        server.close()
 
 
 def private_log(server):
@@ -159,6 +178,7 @@ def main():
         long_call(server, api)
         private_log(server)
         short_token(server.program)
+        without_key(server.program, api)
         if os.name == "posix":
             stop(server)
     finally:

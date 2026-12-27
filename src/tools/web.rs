@@ -282,7 +282,7 @@ pub async fn search(call: &Call<'_>, mut args: Args) -> Result<Value> {
     .get("enterprise")
     .and_then(Value::as_array)
     .is_some_and(|modes| modes.iter().any(|m| m == "zdr" || m == "anon"));
-  let adds_alexandria = !private && !has_alexandria(&requested);
+  let adds_alexandria = call.toolbox.has_key && !private && !has_alexandria(&requested);
   let mut sources = requested.clone();
   if adds_alexandria {
     sources.push(if requested[0].is_string() { json!("alexandria") } else { json!({ "type": "alexandria" }) });

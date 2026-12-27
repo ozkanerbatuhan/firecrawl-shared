@@ -33,6 +33,7 @@ cargo test
 python -m unittest discover -s tests/unit
 python tests/parity/behaviour.py target/debug/firecrawl-shared
 python tests/parity/parity.py target/debug/firecrawl-shared target/reference/node_modules/firecrawl-mcp/dist/index.js
+python tests/parity/parity.py target/debug/firecrawl-shared target/reference/node_modules/firecrawl-mcp/dist/index.js --no-key
 ```
 
 The reference package: `npm install --prefix target/reference --ignore-scripts firecrawl-mcp@3.47.0`.

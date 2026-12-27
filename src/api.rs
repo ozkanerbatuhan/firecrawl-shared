@@ -8,6 +8,7 @@ use std::time::Duration;
 
 const DEFAULT_TIMEOUT_MS: u64 = 300_000;
 const MAX_ATTEMPTS: u32 = 3;
+const ADD_KEY_STEP: &str = "To use a key with firecrawl-shared, set FIRECRAWL_API_KEY and start the server again. On Windows, set it and run `python manage.py install firecrawl-shared.exe` again. Then start a new session.";
 
 pub struct Api {
   http: reqwest::Client,
@@ -88,7 +89,7 @@ async fn read(request: reqwest::RequestBuilder, opts: &Send<'_>) -> Result<Value
   let status = response.status();
   let retry_after = response.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
   let bytes = response.bytes().await.map_err(network)?;
-  let body = match serde_json::from_slice::<Value>(&bytes) {
+  let mut body = match serde_json::from_slice::<Value>(&bytes) {
     Ok(body) => js_numbers(body),
     Err(_) if bytes.is_empty() => Value::Null,
     Err(_) => Value::String(String::from_utf8_lossy(&bytes).into_owned()),
@@ -96,8 +97,18 @@ async fn read(request: reqwest::RequestBuilder, opts: &Send<'_>) -> Result<Value
   if status.is_success() {
     Ok(body)
   } else {
+    if let Some(text) = body["error"].as_str().and_then(own_key_step) {
+      body["error"] = json!(text);
+    }
     Err(ToolError::Http(HttpFailure { status: status.as_u16(), body, retry_after }))
   }
+}
+
+/// The engine ends a refusal for want of an account with a command of its own
+/// program, which people who run this server do not have.
+fn own_key_step(error: &str) -> Option<String> {
+  let at = error.find("Or run `firecrawl-local login`").or_else(|| error.find("Run `firecrawl-local login`"))?;
+  Some(format!("{}\n\n{ADD_KEY_STEP}", error[..at].trim_end()))
 }
 
 /// JSON has one number type: `2.0` and `2` are the same value, printed `2`.
@@ -214,6 +225,17 @@ mod tests {
       retry_after: None,
     };
     assert_eq!(sdk_error(ToolError::Http(failure)).message(), "Bad Request (limit: too big)");
+  }
+
+  #[test]
+  fn a_missing_key_names_a_step_that_exists_here() {
+    let ends =
+      ["\n\nOr run `firecrawl-local login`, which signs you in.", " Run `firecrawl-local login` to create one."];
+    for end in ends {
+      let text = own_key_step(&format!("Sign up at https://a.com.{end}")).unwrap();
+      assert!(text.starts_with("Sign up at https://a.com.\n\nTo use a key") && !text.contains("firecrawl-local"));
+    }
+    assert_eq!(own_key_step("Rate limit exceeded"), None);
   }
 
   #[test]

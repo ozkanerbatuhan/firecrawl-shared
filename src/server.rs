@@ -42,7 +42,6 @@ pub struct Server {
   toolbox: Toolbox,
   token: [u8; 32],
   hosts: Vec<String>,
-  greeting: Value,
   sessions: Mutex<HashMap<String, Session>>,
   running: AtomicUsize,
   calls: AtomicU64,
@@ -103,13 +102,10 @@ impl Server {
   /// `port` is the one clients connect to; requests addressed to any other
   /// host are refused.
   pub fn new(toolbox: Toolbox, token: &str, port: u16, log: fn(&str)) -> Arc<Self> {
-    let greeting =
-      serde_json::from_str(include_str!("../assets/initialize.json")).expect("assets/initialize.json is valid");
     Arc::new(Server {
       toolbox,
       token: digest(token),
       hosts: vec![format!("127.0.0.1:{port}"), format!("localhost:{port}")],
-      greeting,
       sessions: Mutex::default(),
       running: AtomicUsize::new(0),
       calls: AtomicU64::new(0),
@@ -170,7 +166,7 @@ impl Server {
 
   fn initialize(&self, id: Value, params: &Value) -> Response {
     let asked = params["protocolVersion"].as_str().unwrap_or_default();
-    let mut result = self.greeting.clone();
+    let mut result = self.toolbox.greeting.clone();
     if PROTOCOLS.contains(&asked) {
       result["protocolVersion"] = json!(asked);
     }

@@ -6,7 +6,7 @@
 
 firecrawl-shared is a local [Firecrawl](https://github.com/firecrawl/firecrawl) MCP server that all your
 AI coding sessions use together. It is one Rust program on `127.0.0.1`, with the same 41 tools as the
-`firecrawl-mcp` npm package.
+`firecrawl-mcp` npm package. Reading pages needs no Firecrawl account.
 
 MCP clients such as Claude Code start their own copy of every stdio MCP server. With Firecrawl Local,
 each open session gets a Rust process, two Node.js processes and, once it reads a page, a headless
@@ -40,12 +40,12 @@ Something else fits better if:
 
 ## Install on Windows
 
-You need Windows 10 or 11, Python 3.10+, Claude Code and a
-[Firecrawl API key](https://www.firecrawl.dev/app/api-keys). Download `firecrawl-shared-windows-x64.zip` from
+You need Windows 10 or 11, Python 3.10+ and Claude Code. A
+[Firecrawl API key](https://www.firecrawl.dev/app/api-keys) is optional from version 0.2.0 on; [see what it adds](#do-i-need-a-firecrawl-api-key). Download `firecrawl-shared-windows-x64.zip` from
 [Releases](https://github.com/ozkanerbatuhan/firecrawl-shared/releases), unpack it, and run this in the folder:
 
 ```powershell
-$env:FIRECRAWL_API_KEY = "fc-..."      # not needed if Claude Code already has a firecrawl entry with the key
+$env:FIRECRAWL_API_KEY = "fc-..."      # optional; also taken from a firecrawl entry Claude Code already has
 python manage.py install firecrawl-shared.exe
 python manage.py on
 ```
@@ -67,7 +67,7 @@ The server builds and runs, and CI tests it on both. Starting it at login and st
 start it yourself:
 
 ```bash
-export FIRECRAWL_API_KEY=fc-...
+export FIRECRAWL_API_KEY=fc-...                         # optional
 export FIRECRAWL_SHARED_TOKEN=$(openssl rand -hex 32)   # keep it; every client needs the same one
 ./firecrawl-shared serve
 ```
@@ -141,8 +141,9 @@ The scraping engine is Firecrawl's own [`firecrawl-local`](https://github.com/fi
 crate, linked into the program. The MCP layer is rewritten in Rust from `firecrawl-mcp` 3.47.0.
 
 - **Pages** are loaded on your machine, from your own connection.
-- **Search, Alexandria and the research tools** go to Firecrawl's cloud with your API key and use your
+- **Search, Alexandria and the research tools** go to Firecrawl's cloud. With an API key they use your
   credits, as they do with the official server.
+- **Pages that refuse your machine** are tried once more through Firecrawl's cloud.
 - **The browser** starts when a page needs it. If it dies, the next page starts a new one.
 
 ## Does it behave like the official server?
@@ -150,7 +151,7 @@ crate, linked into the program. The MCP layer is rewritten in Rust from `firecra
 [`tests/parity/parity.py`](tests/parity/parity.py) sends 4,594 tool calls to both servers and compares
 the requests they make and the answers they give. 4,518 are identical. The other 76 are listed in
 [`known_differences.json`](tests/parity/known_differences.json); most differ only in how a refusal of bad
-input is worded. CI fails on any new difference. Ten real pages also gave identical text.
+input is worded. CI fails on any new difference, with and without an API key. Ten real pages also gave identical text.
 
 Differences you may notice:
 
@@ -186,13 +187,30 @@ and, on Windows, keeps itself running.
 
 ### Do I need a Firecrawl API key?
 
-Yes, for now. Scraping happens locally, but the server does not start without a key.
+No. Reading, crawling and mapping pages happens on your machine and works without an account.
+
+| | Without a key | With a key |
+|---|---|---|
+| Read, crawl and map pages | Yes | Yes |
+| Web search | If Firecrawl allows it: it sets a daily limit and refuses some connections, such as VPNs | Yes, uses credits |
+| Research, developer and government search | Firecrawl decides | Yes, uses credits |
+| Alexandria data, monitors, batches, credit usage | No | Yes |
+| Tools listed | 28 | 41 |
+
+The 28 are the ones `firecrawl-mcp` lists in the same situation. If you have signed in with the Firecrawl CLI
+on this machine, that login is used. To add a key later, set `FIRECRAWL_API_KEY` and run `install` again, or
+restart the server with it.
 
 ### What happens if the server stops while I work?
 
 On Windows the scheduled task looks every 15 seconds; in three trials a killed server was back within
 10 seconds. A call made in between fails and the next one works. A session opened in between has no Firecrawl
 tools until you restart it.
+
+### Can Claude Code read web pages for free?
+
+With this server, yes: pages are loaded by your own machine, so there is no per-page charge and no account.
+Pages that block your connection may still need Firecrawl's cloud.
 
 ### Does it work with self-hosted Firecrawl?
 

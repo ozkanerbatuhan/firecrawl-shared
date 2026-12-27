@@ -188,20 +188,21 @@ def install(options):
     key = os.environ.get("FIRECRAWL_API_KEY") or entry.get("env", {}).get("FIRECRAWL_API_KEY")
     kept = stored()
     key, token = key or kept.get("apiKey"), kept.get("token") or secrets.token_hex(32)
-    if not key:
-        raise SystemExit("no Firecrawl key: set FIRECRAWL_API_KEY, or keep it in the current firecrawl entry")
     if not options.exe.is_file():
         raise SystemExit(f"{options.exe} does not exist")
     FOLDER.mkdir(exist_ok=True)
     stop_server()
     shutil.copy2(options.exe, EXE)
-    done = run(str(EXE), "store", env={**os.environ, "FIRECRAWL_API_KEY": key, "FIRECRAWL_SHARED_TOKEN": token})
+    done = run(str(EXE), "store", env={**os.environ, "FIRECRAWL_API_KEY": key or "", "FIRECRAWL_SHARED_TOKEN": token})
     if done.returncode:
         raise SystemExit(done.stderr.strip())
     schedule = register_task()
     run("schtasks", "/run", "/tn", TASK)
     print("server up:", wait_until_up())
     print("start task", TASK, "runs", schedule)
+    if not key:
+        print("no Firecrawl key: pages are read on this machine and web search has a daily limit.")
+        print("To add a key later, set FIRECRAWL_API_KEY and run install again.")
 
 
 def switch_on(options):

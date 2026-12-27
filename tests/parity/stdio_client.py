@@ -9,6 +9,7 @@ class StdioServer:
     def __init__(self, argv, env=None, protocol="2025-11-25"):
         full = dict(os.environ)
         full.update(env or {})
+        full = {name: value for name, value in full.items() if value is not None}
         self.proc = subprocess.Popen(
             argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=full
         )

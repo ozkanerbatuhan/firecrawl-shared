@@ -92,6 +92,39 @@ class SwitchTest(unittest.TestCase):
             self.run_quietly(manage.switch_on)
         self.assertEqual(self.config.read_bytes(), before)
 
+    def install(self, kept, environment):
+        """What install hands to `store`, and what it prints, with nothing really installed."""
+        program = self.folder / "new.exe"
+        program.write_bytes(b"program")
+        done = mock.Mock(return_value=argparse.Namespace(returncode=0, stderr="", stdout=""))
+        fakes = {
+            "FOLDER": self.folder / "installed", "EXE": self.folder / "installed" / "firecrawl-shared.exe", "run": done,
+            "stored": lambda: kept, "stop_server": lambda: None, "register_task": lambda: "never",
+        }
+        with mock.patch.multiple(manage, **fakes), mock.patch.dict(manage.os.environ, environment):
+            if "FIRECRAWL_API_KEY" not in environment:
+                manage.os.environ.pop("FIRECRAWL_API_KEY", None)
+            printed = self.run_quietly(manage.install, exe=program)
+        return done.call_args_list[0].kwargs["env"], printed
+
+    def test_install_works_without_a_key(self):
+        self.write({"theme": "dark"})
+        env, printed = self.install({}, {})
+        self.assertEqual(env["FIRECRAWL_API_KEY"], "")
+        self.assertEqual(len(env["FIRECRAWL_SHARED_TOKEN"]), 64)
+        self.assertIn("no Firecrawl key", printed)
+
+    def test_a_key_can_be_added_later_and_the_token_stays(self):
+        self.write({"theme": "dark"})
+        env, printed = self.install({"apiKey": None, "token": "t" * 64}, {"FIRECRAWL_API_KEY": "fc-later"})
+        self.assertEqual((env["FIRECRAWL_API_KEY"], env["FIRECRAWL_SHARED_TOKEN"]), ("fc-later", "t" * 64))
+        self.assertNotIn("no Firecrawl key", printed)
+
+    def test_installing_again_keeps_the_stored_key(self):
+        self.write({"theme": "dark"})
+        env, _ = self.install({"apiKey": "fc-kept", "token": "t" * 64}, {})
+        self.assertEqual(env["FIRECRAWL_API_KEY"], "fc-kept")
+
     def test_a_missing_config_is_explained(self):
         with self.assertRaisesRegex(SystemExit, "start Claude Code once"):
             self.run_quietly(manage.switch_on)

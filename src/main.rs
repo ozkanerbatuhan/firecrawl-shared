@@ -26,7 +26,7 @@ const MAX_LOG_BYTES: u64 = 1024 * 1024;
 const BROWSER_IDLE: Duration = Duration::from_secs(5 * 60);
 const BROWSER_CHECK: Duration = Duration::from_secs(3);
 const HELP: &str = "firecrawl-shared serve [--port N]   answer MCP clients on http://127.0.0.1:N/mcp
-firecrawl-shared store              encrypt FIRECRAWL_API_KEY and FIRECRAWL_SHARED_TOKEN for later starts";
+firecrawl-shared store              encrypt FIRECRAWL_SHARED_TOKEN and, if set, FIRECRAWL_API_KEY for later starts";
 
 /// Add a line to the log. Lines carry tool names and timings, never the
 /// arguments, results or keys.
@@ -56,16 +56,17 @@ fn long_enough(secrets: Secrets) -> Result<Secrets, String> {
 
 fn read_secrets() -> Result<Secrets, String> {
   match (from_env("FIRECRAWL_API_KEY"), from_env("FIRECRAWL_SHARED_TOKEN")) {
-    (Some(api_key), Some(token)) => long_enough(Secrets { api_key, token }),
+    // A token alone does not hide a key that was stored earlier.
+    (None, Some(_)) if secrets::stored() => secrets::load(),
+    (api_key, Some(token)) => long_enough(Secrets { api_key, token }),
     _ => secrets::load(),
   }
 }
 
 fn store() -> Result<String, String> {
-  let missing = |name: &str| format!("Set {name} in the environment first.");
   let secrets = long_enough(Secrets {
-    api_key: from_env("FIRECRAWL_API_KEY").ok_or_else(|| missing("FIRECRAWL_API_KEY"))?,
-    token: from_env("FIRECRAWL_SHARED_TOKEN").ok_or_else(|| missing("FIRECRAWL_SHARED_TOKEN"))?,
+    api_key: from_env("FIRECRAWL_API_KEY"),
+    token: from_env("FIRECRAWL_SHARED_TOKEN").ok_or("Set FIRECRAWL_SHARED_TOKEN in the environment first.")?,
   })?;
   secrets::save(&secrets).map(|path| format!("Saved to {}", path.display()))
 }
@@ -131,29 +132,45 @@ async fn run(port: u16) -> Result<(), String> {
     })
     .map_err(|e| e.to_string())?,
   );
-  let (base, key) = match from_env("FIRECRAWL_SHARED_API_URL") {
+  let (base, key, has_key) = match from_env("FIRECRAWL_SHARED_API_URL") {
     // A stand-in API, for tests.
-    Some(base) => (base, secrets.api_key.clone()),
+    Some(base) => (base, secrets.api_key.clone(), secrets.api_key.is_some()),
     None => {
       // The engine answers on a port only this process knows the token for.
       let (inner, inner_addr) = listen(0).await?;
       let inner_token = uuid::Uuid::new_v4().simple().to_string() + &uuid::Uuid::new_v4().simple().to_string();
+      let mut cloud = Cloud::from_env().with_surface(Surface::Mcp, None);
+      if let Some(key) = secrets.api_key.clone() {
+        cloud = cloud.with_key(key);
+      }
+      // Without a key of its own the engine uses the login the Firecrawl CLI
+      // saved, when there is one.
+      let has_key = cloud.has_key();
       let config = ServeConfig {
         addr: inner_addr,
         token: Some(inner_token.clone()),
         allowed_hosts: Vec::new(),
-        cloud: Cloud::from_env().with_key(secrets.api_key.clone()).with_surface(Surface::Mcp, None),
+        cloud,
         use_client_key: false,
       };
       tokio::spawn(serve::serve_on(inner, engine.clone(), config, std::future::pending()));
-      (format!("http://{inner_addr}"), inner_token)
+      (format!("http://{inner_addr}"), Some(inner_token), has_key)
     }
   };
   tokio::spawn(engine.clone().trim_memory_when_idle());
-  let server = Server::new(Toolbox::new(Api::new(&base, Some(key))?), &secrets.token, addr.port(), log);
+  let server = Server::new(Toolbox::new(Api::new(&base, key)?, has_key), &secrets.token, addr.port(), log);
   tokio::spawn(look_after_browser(engine.clone(), server.clone()));
-  log(&format!("started, version {}, pid {}, http://{addr}/mcp", env!("CARGO_PKG_VERSION"), std::process::id()));
-  let _ = writeln!(std::io::stdout(), "firecrawl-shared {} on http://{addr}/mcp", env!("CARGO_PKG_VERSION"));
+  let account = match (&secrets.api_key, has_key) {
+    (Some(_), _) => "with a Firecrawl key",
+    (None, true) => "with the login saved by the Firecrawl CLI",
+    (None, false) => "without a Firecrawl key",
+  };
+  log(&format!(
+    "started, version {}, pid {}, http://{addr}/mcp, {account}",
+    env!("CARGO_PKG_VERSION"),
+    std::process::id()
+  ));
+  let _ = writeln!(std::io::stdout(), "firecrawl-shared {} on http://{addr}/mcp, {account}", env!("CARGO_PKG_VERSION"));
   let served = axum::serve(listener, server.router()).with_graceful_shutdown(asked_to_stop());
   let result = served.await.map_err(|e| format!("server error: {e}"));
   engine.shutdown().await;

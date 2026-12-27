@@ -29,6 +29,7 @@ cargo test
 python -m unittest discover -s tests/unit
 python tests/parity/behaviour.py target/debug/firecrawl-shared
 python tests/parity/parity.py target/debug/firecrawl-shared target/reference/node_modules/firecrawl-mcp/dist/index.js
+python tests/parity/parity.py target/debug/firecrawl-shared target/reference/node_modules/firecrawl-mcp/dist/index.js --no-key
 ```
 
 On Windows the program is `target\debug\firecrawl-shared.exe`. CI runs the same commands on Windows,
@@ -53,7 +54,7 @@ may only get shorter: if your change adds an entry, say why in the pull request.
 
 - **The npm package is the reference.** Where the two disagree, this server is the one to change,
   unless the pull request explains why not.
-- **`assets/` is generated.** `tools.json` and `initialize.json` come from
+- **`assets/` is generated.** `tools.json`, `initialize.json` and `without_key.json` come from
   `tests/parity/capture_reference.py`. Do not edit them by hand.
 - **Loopback only.** The server never listens on another address, always needs its token, and refuses
   requests sent by web pages. A change that loosens this needs an issue first.

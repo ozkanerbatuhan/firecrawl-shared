@@ -20,7 +20,6 @@ client you use finds the same tools it would get from the official package, and 
 
 - Close the known differences. `tests/parity/known_differences.json` is the list, and it only gets shorter.
 - Hear about a new `firecrawl-mcp` release automatically, with the parity result attached.
-- Run without an API key, with the tools the package offers in that mode.
 
 ## Then: more clients, easier install
 

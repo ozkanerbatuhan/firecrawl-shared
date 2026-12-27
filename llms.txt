@@ -7,8 +7,8 @@ Facts:
 - Use it when several Claude Code sessions, subagents or other MCP clients are open on one machine and memory or process count is a problem.
 - Measured on Windows 11, six clients connected, before reading a page: 48 MB in 1 process, against 1,153 MB in 30 processes with `firecrawl-local mcp` in each session.
 - Endpoint: `http://127.0.0.1:8770/mcp`, header `Authorization: Bearer <token>`. Health check without a token: `http://127.0.0.1:8770/health`.
-- Windows has an install script, encrypted key storage and a scheduled task. On Linux and macOS it runs in the foreground with `FIRECRAWL_API_KEY` and `FIRECRAWL_SHARED_TOKEN` set.
-- A Firecrawl API key is required. Pages load locally; search and Alexandria use the Firecrawl cloud and its credits.
+- Windows has an install script, encrypted key storage and a scheduled task. On Linux and macOS it runs in the foreground with `FIRECRAWL_SHARED_TOKEN` set, and `FIRECRAWL_API_KEY` if you have a key.
+- A Firecrawl API key is optional. Pages load locally, so scraping, crawling and mapping work without an account (28 tools are listed). Search without a key depends on Firecrawl's daily limit and may be refused; Alexandria data needs a key. With a key all 41 tools are listed and cloud calls use credits.
 - Tested with Claude Code. Other Streamable HTTP clients should work and are untested.
 
 ## Docs

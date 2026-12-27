@@ -7,7 +7,7 @@ The ways in which they are known to differ are listed in known_differences.json.
 After closing a gap, run again with --record to take it off the list.
 
 Usage: python parity.py <firecrawl-shared program> <firecrawl-mcp/dist/index.js> [cases|fuzz|all]
-                        [--shard I/N] [--only TOOL] [--show N] [--all-differences] [--record]
+                        [--no-key] [--shard I/N] [--only TOOL] [--show N] [--all-differences] [--record]
 """
 import argparse
 import json
@@ -93,6 +93,7 @@ def main():
     parser.add_argument("exe")
     parser.add_argument("node")
     parser.add_argument("what", nargs="?", default="all", choices=["cases", "fuzz", "all"])
+    parser.add_argument("--no-key", action="store_true", help="start both without a Firecrawl key")
     parser.add_argument("--shard", default="0/1")
     parser.add_argument("--only")
     parser.add_argument("--show", type=int, default=12)
@@ -100,8 +101,8 @@ def main():
     parser.add_argument("--record", action="store_true", help="write known_differences.json again from a full run")
     options = parser.parse_args()
     full = options.what == "all" and options.shard == "0/1" and not options.only
-    if options.record and not full:
-        parser.error("--record needs a full run: no cases, fuzz, --shard or --only")
+    if options.record and (options.no_key or not full):
+        parser.error("--record needs a full run: no cases, fuzz, --no-key, --shard or --only")
     shard, shards = map(int, options.shard.split("/"))
 
     work = (CASES if options.what != "fuzz" else []) + (list(generated()) if options.what != "cases" else [])
@@ -113,8 +114,9 @@ def main():
         return json.loads(json.dumps(value).replace("$FILE", str(sample).replace("\\", "/")))
 
     apis = MockApi(), MockApi()
-    npm = StdioServer(["node", options.node], {"FIRECRAWL_API_URL": apis[0].url, "FIRECRAWL_API_KEY": "fc-dummy"})
-    shared = SharedServer(options.exe, {"FIRECRAWL_SHARED_API_URL": apis[1].url})
+    key = {"FIRECRAWL_API_KEY": None if options.no_key else "fc-dummy"}
+    npm = StdioServer(["node", options.node], {"FIRECRAWL_API_URL": apis[0].url, **key})
+    shared = SharedServer(options.exe, {"FIRECRAWL_SHARED_API_URL": apis[1].url, **key})
     client = shared.client()
     known = known_kinds()
     failed, seen, shown, protocol, began = 0, {}, 0, [], time.time()
@@ -159,7 +161,7 @@ def main():
         record(seen)
         print(f"wrote {len(seen)} known differences to {KNOWN.name}")
         raise SystemExit(1 if protocol else 0)
-    if full:
+    if full and not options.no_key:
         for tool, difference in sorted(known - set(seen)):
             print(f"no longer differs, take it off with --record: {tool} {difference}")
     raise SystemExit(1 if new or protocol else 0)

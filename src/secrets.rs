@@ -6,7 +6,9 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 pub struct Secrets {
-  pub api_key: String,
+  /// Without one, pages still load on this machine; Firecrawl's cloud
+  /// decides what it answers.
+  pub api_key: Option<String>,
   pub token: String,
 }
 
@@ -27,6 +29,11 @@ pub fn folder() -> Result<PathBuf, String> {
   Ok(base.join("firecrawl-shared"))
 }
 
+/// Whether `store` has put secrets away here.
+pub fn stored() -> bool {
+  cfg!(windows) && file().is_ok_and(|path| path.exists())
+}
+
 fn file() -> Result<PathBuf, String> {
   Ok(folder()?.join("secrets.dat"))
 }
@@ -42,13 +49,16 @@ pub fn save(secrets: &Secrets) -> Result<PathBuf, String> {
 
 pub fn load() -> Result<Secrets, String> {
   if !cfg!(windows) {
-    return Err("Set FIRECRAWL_API_KEY and FIRECRAWL_SHARED_TOKEN; keys can only be stored on Windows so far.".into());
+    return Err(
+      "Set FIRECRAWL_SHARED_TOKEN, and FIRECRAWL_API_KEY if you have a key; they can only be stored on Windows so far."
+        .into(),
+    );
   }
   let path = file()?;
   let sealed = std::fs::read(&path).map_err(|e| format!("could not read {}: {e}", path.display()))?;
   let plain: Value = serde_json::from_slice(&dpapi::unprotect(&sealed)?).map_err(|_| "the secrets file is damaged")?;
-  let field = |name: &str| plain[name].as_str().map(str::to_string).ok_or(format!("the secrets file has no {name}"));
-  Ok(Secrets { api_key: field("apiKey")?, token: field("token")? })
+  let field = |name: &str| plain[name].as_str().map(str::to_string);
+  Ok(Secrets { api_key: field("apiKey"), token: field("token").ok_or("the secrets file has no token")? })
 }
 
 #[cfg(windows)]
@@ -113,7 +123,7 @@ mod dpapi {
 #[cfg(not(windows))]
 mod dpapi {
   pub fn protect(_: &[u8]) -> Result<Vec<u8>, String> {
-    Err("stored secrets need Windows; use FIRECRAWL_API_KEY and FIRECRAWL_SHARED_TOKEN".into())
+    Err("stored secrets need Windows; use FIRECRAWL_SHARED_TOKEN and FIRECRAWL_API_KEY".into())
   }
 
   pub fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> {

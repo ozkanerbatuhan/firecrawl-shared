@@ -123,19 +123,35 @@ impl ToolError {
     Some(out)
   }
 
+  /// The same failure, or what to do about the key when Firecrawl refused it.
+  pub fn or_rejected_key(self) -> Self {
+    if self.status() != Some(401) {
+      return self;
+    }
+    let extras = json!({
+      "code": "CREDENTIAL_INVALID",
+      "request_id": uuid::Uuid::new_v4().to_string(),
+      "auth_mode": "credential_error",
+      "message": INVALID_API_KEY_MESSAGE,
+      "docs_url": CONNECTION_GUIDE_URL,
+    });
+    ToolError::user(INVALID_API_KEY_MESSAGE, extras)
+  }
+
+  /// The same failure, or Firecrawl's own words when it asks for a key. The
+  /// package shows only the status code for some tools.
+  pub fn or_missing_key(self) -> Self {
+    let ToolError::Http(e) = &self else { return self };
+    let text = e.body["error"].as_str().filter(|text| text.to_lowercase().contains("api key"));
+    match text {
+      Some(text) if matches!(e.status, 401 | 402 | 403 | 429) => ToolError::plain(text),
+      _ => self,
+    }
+  }
+
   /// The tool result this failure becomes. `declared` names the output fields
   /// the tool advertises; anything else is left out of structuredContent.
   pub fn into_result(self, tool: &str, declared: Option<&Map<String, Value>>) -> Value {
-    if self.status() == Some(401) {
-      let extras = json!({
-        "code": "CREDENTIAL_INVALID",
-        "request_id": uuid::Uuid::new_v4().to_string(),
-        "auth_mode": "credential_error",
-        "message": INVALID_API_KEY_MESSAGE,
-        "docs_url": CONNECTION_GUIDE_URL,
-      });
-      return ToolError::user(INVALID_API_KEY_MESSAGE, extras).into_result(tool, declared);
-    }
     let (text, structured) = match &self {
       ToolError::User { message, extras } => (message.clone(), extras.clone()),
       _ => match self.api_details().or_else(|| self.network_details()) {
@@ -211,9 +227,17 @@ mod tests {
   }
 
   #[test]
+  fn a_refusal_for_want_of_a_key_is_shown_in_full() {
+    let failure =
+      |error: &str| ToolError::Http(HttpFailure { status: 403, body: json!({ "error": error }), retry_after: None });
+    assert_eq!(failure("Get a free API key at x").or_missing_key().message(), "Get a free API key at x");
+    assert_eq!(failure("Blocked").or_missing_key().message(), "Request failed with status code 403");
+  }
+
+  #[test]
   fn rejected_key_never_echoes_the_api_answer() {
     let failure = HttpFailure { status: 401, body: json!({ "error": "bad key fc-1" }), retry_after: None };
-    let out = ToolError::Http(failure).into_result("t", None).to_string();
+    let out = ToolError::Http(failure).or_rejected_key().into_result("t", None).to_string();
     assert!(out.contains("CREDENTIAL_INVALID") && !out.contains("fc-1"));
   }
 }

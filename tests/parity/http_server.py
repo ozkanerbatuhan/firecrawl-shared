@@ -64,6 +64,7 @@ class SharedServer:
             "FIRECRAWL_SHARED_TOKEN": self.token, "FIRECRAWL_API_KEY": "fc-dummy", "FIRECRAWL_SHARED_HOME": self.home.name,
         })
         full.update(env or {})
+        full = {name: value for name, value in full.items() if value is not None}
         # The full path, with .exe added on Windows.
         self.program = shutil.which(str(pathlib.Path(exe).resolve())) or exe
         self.proc = subprocess.Popen([self.program, "serve", "--port", str(self.port)], env=full, stdout=subprocess.DEVNULL)

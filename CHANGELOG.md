@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- A Firecrawl API key is optional. Without one, pages are read, crawled and mapped on your machine, and the
+  server lists the 28 tools `firecrawl-mcp` lists in that situation. Firecrawl decides what its cloud answers.
+- A refusal for want of a key says what Firecrawl said and how to add a key to this server.
+- The parity test has a `--no-key` mode, and CI runs it.
+
 ## 0.1.0
 
 First public release.

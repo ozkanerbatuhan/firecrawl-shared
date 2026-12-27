@@ -1,6 +1,6 @@
 [package]
 name = "firecrawl-shared"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "One local Firecrawl MCP server shared by every AI coding session: one process and one browser instead of a set per session."
 license = "AGPL-3.0-only"

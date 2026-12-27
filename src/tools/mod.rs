@@ -31,9 +31,30 @@ pub fn advertised() -> Vec<Value> {
   serde_json::from_str(include_str!("../../assets/tools.json")).expect("assets/tools.json is valid")
 }
 
+/// What changes for a server without a Firecrawl key: the tools `firecrawl-mcp`
+/// does not list, and the texts it words differently.
+fn without_key() -> Value {
+  serde_json::from_str(include_str!("../../assets/without_key.json")).expect("assets/without_key.json is valid")
+}
+
+fn tools_without_key() -> Vec<Value> {
+  let changes = without_key();
+  let left_out = |tool: &Value| changes["leftOut"].as_array().is_some_and(|names| names.contains(&tool["name"]));
+  let mut tools: Vec<Value> = advertised().into_iter().filter(|tool| !left_out(tool)).collect();
+  for tool in &mut tools {
+    if let Some(text) = tool["name"].as_str().and_then(|name| changes["descriptions"].get(name)) {
+      tool["description"] = text.clone();
+    }
+  }
+  tools
+}
+
 pub struct Toolbox {
   pub api: Api,
   pub list: Value,
+  /// The answer to `initialize`.
+  pub greeting: Value,
+  pub has_key: bool,
   inputs: HashMap<String, Value>,
   outputs: HashMap<String, Value>,
   /// Set once the API has refused search fields only Firecrawl cloud knows.
@@ -52,8 +73,14 @@ pub struct Call<'a> {
 }
 
 impl Toolbox {
-  pub fn new(api: Api) -> Self {
+  pub fn new(api: Api, has_key: bool) -> Self {
+    // Every tool can be called; without a key some are only not listed.
     let tools = advertised();
+    let mut greeting: Value =
+      serde_json::from_str(include_str!("../../assets/initialize.json")).expect("assets/initialize.json is valid");
+    if !has_key {
+      greeting["instructions"] = without_key()["instructions"].take();
+    }
     let outputs = tools
       .iter()
       .filter(|t| t["outputSchema"]["properties"].is_object())
@@ -61,9 +88,11 @@ impl Toolbox {
       .collect();
     Toolbox {
       api,
+      greeting,
+      has_key,
       inputs: schema::runtime_inputs(&tools),
       outputs,
-      list: json!({ "tools": tools }),
+      list: json!({ "tools": if has_key { tools } else { tools_without_key() } }),
       cloud_fields_refused: AtomicBool::new(false),
       max_age_refused: AtomicBool::new(false),
     }
@@ -111,7 +140,9 @@ impl Toolbox {
         }
         result
       }
-      Err(error) => error.into_result(tool, declared),
+      // Without a key there is none to call invalid.
+      Err(error) if self.has_key => error.or_rejected_key().into_result(tool, declared),
+      Err(error) => error.or_missing_key().into_result(tool, declared),
     })
   }
 }
@@ -305,6 +336,13 @@ mod tests {
   #[test]
   fn assets_hold_the_whole_tool_list() {
     assert_eq!(advertised().len(), 41);
+  }
+
+  #[test]
+  fn fewer_tools_are_listed_without_a_key() {
+    let names: Vec<String> = tools_without_key().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+    assert_eq!(names.len(), 28);
+    assert!(names.contains(&"firecrawl_scrape".into()) && !names.contains(&"firecrawl_batch_create".into()));
   }
 
   #[test]
