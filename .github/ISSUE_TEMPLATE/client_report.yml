@@ -1,0 +1,26 @@
+name: Client report
+description: You tried an MCP client with the shared server. Tell us how it went, also when it just worked.
+labels: [clients]
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Client and version
+      placeholder: Codex CLI 1.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: The config entry that worked, or the one that did not
+      description: Take the token out before you paste it.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened
+      description: Did it list 41 tools? Did a `firecrawl_scrape` of https://example.com work?
+    validations:
+      required: true

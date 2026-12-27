@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work as the README says.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and firecrawl-shared version
+      placeholder: Windows 11 24H2, firecrawl-shared 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: Claude Code 2.1.0, Cursor 2.0
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Health and log
+      description: The output of `curl http://127.0.0.1:8770/health` and the last lines of `server.log`. The log holds tool names and timings, no keys or addresses.
+      render: text

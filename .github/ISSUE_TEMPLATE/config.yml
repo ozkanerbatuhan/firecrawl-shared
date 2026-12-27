@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/ozkanerbatuhan/firecrawl-shared/security/advisories/new
+    about: Please report it privately.
+  - name: Problem in the scraping engine
+    url: https://github.com/firecrawl/firecrawl/issues
+    about: Page content, blocked sites and crawling belong to the firecrawl-local crate.

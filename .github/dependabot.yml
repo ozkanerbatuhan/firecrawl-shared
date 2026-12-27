@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      crates:
+        patterns: ["*"]
+    ignore:
+      # Pinned: a new engine is checked by hand against the parity test.
+      - dependency-name: firecrawl-local
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
